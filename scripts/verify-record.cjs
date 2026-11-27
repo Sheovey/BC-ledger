@@ -130,9 +130,16 @@ async function tapText(page, selector, text) {
     (RECORD_SRC.match(/keypadOpen && amountActive &&/g) || []).length === 2,
   );
   check(
-    '点备注或商家会收起金额光标',
-    (RECORD_SRC.match(/onFocus=\{\(\) => setAmountActive\(false\)\}/g) || []).length === 2 &&
-      (RECORD_SRC.match(/onClick=\{\(\) => setAmountActive\(false\)\}/g) || []).length === 2,
+    '点备注/商家同时收起光标与数字键盘',
+    // 1.1.8 起改由 focusTextField 统一处理：光标让位 + 键盘收起。
+    // 只灭光标是不够的 —— Keypad 的显隐由 keypadOpen 单独控制，
+    // 光收光标，键盘还占着半个屏，系统键盘再弹上来就是两个键盘抢位置。
+    /const focusTextField = \(\) => \{[\s\S]{0,140}?setAmountActive\(false\)[\s\S]{0,90}?setKeypadOpen\(false\)/.test(
+      RECORD_SRC,
+    ) &&
+      // 备注与商家各一处。onClick 兜自动化 tap（不触发 focus），onFocus 兜真机点击
+      (RECORD_SRC.match(/onClick=\{focusTextField\}/g) || []).length === 2 &&
+      (RECORD_SRC.match(/onFocus=\{focusTextField\}/g) || []).length === 2,
   );
 
   // 多选分类：同根累加、跨根替换 —— 这是「一级只能一个、二级可多选」的实现契约
@@ -234,9 +241,6 @@ async function tapText(page, selector, text) {
 
     // 「继续输入」也是与金额有关的入口：收起键盘再展开后光标必须回来。
     // 只按 keypadOpen 判断会漏这里 —— 键盘开了却看不到插入点，等于没说从哪下手。
-    const note2 = await page.$('.record__note-input');
-    if (note2) await note2.tap();
-    await sleep(400);
     await (await page.$('.keypad__handle')).tap();
     await sleep(600);
     check('收起键盘后出现「继续输入」', Boolean(await page.$('.keypad-reopen')));
@@ -246,6 +250,15 @@ async function tapText(page, selector, text) {
       '点「继续输入」后键盘与光标都回来',
       (await page.$$('.keypad')).length === 1 && (await page.$$('.record__amount-caret')).length === 1,
     );
+
+    // 1.1.8 行为变更：点进备注不再只是灭光标，数字键盘也一并收起。
+    // 原实现只灭光标、键盘不动，真机上自绘键盘占着下半屏，系统键盘再弹上来，
+    // 备注框被挤在两个键盘中间看不见 —— 老板实机反馈的就是这个。
+    const note2 = await page.$('.record__note-input');
+    if (note2) await note2.tap();
+    await sleep(700);
+    check('点进备注后数字键盘自动收起', (await page.$$('.keypad')).length === 0);
+    check('自动收起后同样出现「继续输入」', Boolean(await page.$('.keypad-reopen')));
   }
 
   // ---------- 4. 选分类（多选：同一一级下勾两个子分类） ----------

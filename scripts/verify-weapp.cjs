@@ -1,10 +1,10 @@
 /**
  * 冷启动冒烟：验证「装到手机上打开就能用」这件事本身。
  *
- * 历史：这个脚本原先断言的是 pages/index/index 工具链探针页。探针页已从正式包
- * 移除，继续断言它只会得到「页面不存在」，所以改成验证首页。
+ * 历史：这个脚本原先断言的是 pages/index/index 工具链探针页。该页源码已于
+ * 2026-11-18 清理时删除，继续断言只会得到「页面不存在」，所以改成验证首页。
  *
- * 它和其它 11 套脚本的分工：那 11 套验具体功能，这一套只验最底线的——
+ * 它和其它 18 套脚本的分工：那 18 套验具体功能，这一套只验最底线的——
  * 应用能起来、首页渲染出内容、没有白屏。功能全绿但首页白屏是完全可能的
  * （样式丢失、启动期异常、分包加载失败），所以这道闸不能省。
  */
@@ -165,8 +165,9 @@ const withTimeout = (p, ms, label) =>
   await mp.navigateBack();
   await new Promise((r) => setTimeout(r, 800));
 
-  // 正式包里开发页必须不存在：这条是防止有人手滑把 pages/index 之类的调试页
-  // 重新注册回 app.config 的闸门，比肉眼看配置可靠。
+  // 目前只记录运行环境，并未真正断言「开发页未注册」——要断言得读编译后的
+  // app.json（pages 数组），本脚本暂未做。开发页（pages/icons、pages/icon-test）
+  // 是否被误注册，仍靠 app.config.ts 的注释 + 提审前人工核对。
   const registered = await mp.evaluate(() => {
     const cfg = wx.getAccountInfoSync().miniProgram;
     return { env: cfg.envVersion };

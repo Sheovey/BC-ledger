@@ -106,9 +106,26 @@ export default function RecordPage() {
    * 就等于正在输金额」这个假设不成立的地方。
    *
    * 判据绑定「最后一次与金额有关的操作」：点金额区、按自绘键盘任意键 → 亮；
-   * 点进备注或商家输入框 → 灭。灭掉只是隐藏光标，键盘与已输入内容都不动。
+   * 点进备注或商家输入框 → 灭。
+   *
+   * 1.1.7 及之前这里只灭光标、键盘不动。真机用下来不行：自绘键盘占着下半屏，
+   * 点进备注后系统键盘再弹上来，两个键盘抢位置，备注框被挤在中间看不见。
+   * 1.1.8 起改为一并收起键盘（见 focusTextField），已输入的金额不受影响。
    */
   const [amountActive, setAmountActive] = useState(true);
+
+  /**
+   * 从「输金额」切到「填文本」时统一调用：光标让位 + 数字键盘收起。
+   *
+   * 只把 amountActive 置 false 是不够的——Keypad 的显隐由 keypadOpen 单独控制，
+   * 光灭光标键盘还占着半个屏，这就是「键盘没自动收起」的真正原因。
+   * 收起键盘不会丢已输入的金额（amount 状态在页面层，不在 Keypad 内部），
+   * 要回去接着输，走「继续输入」或点金额区即可。
+   */
+  const focusTextField = () => {
+    setAmountActive(false);
+    setKeypadOpen(false);
+  };
 
   const amount = useAmountInput({
     initial: existing ? fenToYuanString(existing.amount) : '',
@@ -331,12 +348,12 @@ export default function RecordPage() {
           <Icon className='row__chevron' name='forward' size={16} />
         </View>
 
-        <View className='record__field' onClick={() => setAmountActive(false)}>
+        <View className='record__field' onClick={focusTextField}>
           <Icon className='record__field-icon' name='edit' size={18} />
           <Text className='record__field-label'>备注</Text>
           <Input
             className='record__note-input'
-            onFocus={() => setAmountActive(false)}
+            onFocus={focusTextField}
             onInput={(event) => setNote(event.detail.value)}
             placeholder='点击填写备注'
             placeholderClass='record__note-ph'
@@ -375,12 +392,12 @@ export default function RecordPage() {
           </View>
         ) : null}
 
-        <View className='record__field' onClick={() => setAmountActive(false)}>
+        <View className='record__field' onClick={focusTextField}>
           <Icon className='record__field-icon' name='merchant' size={18} />
           <Text className='record__field-label'>商家</Text>
           <Input
             className='record__note-input'
-            onFocus={() => setAmountActive(false)}
+            onFocus={focusTextField}
             onInput={(event) => setMerchant(event.detail.value)}
             placeholder='选填'
             placeholderClass='record__note-ph'

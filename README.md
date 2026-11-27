@@ -4,7 +4,7 @@
 
 名字是字面意思：一本只有半寸厚的册子——记的都是零碎小账，攒起来就是一年的生活。打开就记，不注册、不登录、不上传、不看广告。
 
-当前版本 **1.1.1**（微信小程序）。
+当前版本 **1.1.7**（微信小程序，已发布）。
 
 <p align="center">
   <img src="docs/screenshots/01-home.png" width="150" alt="首页" />
@@ -98,13 +98,14 @@ timeout 120 npm run auto >/dev/null 2>&1 && node scripts/verify-ledger.cjs
 
 ```
 src/
-├── pages/            # 11 个业务页
+├── pages/            # 11 个业务页（另有 2 个开发页不注册，见 app.config.ts）
 │   ├── home/         # 首页（净资产 + 本月收支 + 账本切换）
 │   ├── record/       # 记一笔
 │   ├── ledger/       # 流水
 │   ├── stats/        # 统计图表
 │   ├── settings/     # 我的
-│   └── accounts/ categories/ books/ budget/ projects/ templates/
+│   ├── accounts/ categories/ books/ budget/ projects/ templates/
+│   └── icons/ icon-test/   # 开发页：改图标库时临时注册，正式包不进产物
 ├── components/       # Keypad / Sheet / DonutChart / TxRow / Icon …
 ├── custom-tab-bar/   # 底部导航（tabBar.custom = true，页面常驻不重建）
 ├── db/
@@ -113,14 +114,15 @@ src/
 │   ├── seed.ts       # 预设账户与 84 个分类
 │   ├── archive.ts    # 本机 xlsx 存档调度
 │   ├── xlsx.ts       # 手写 xlsx（ZIP + OOXML）
-│   ├── dataIO.ts     # 导出 / 导入完整备份
-│   └── sync.ts       # 云同步接口占位，默认 localOnly
+│   ├── xlsx-book.ts  # 账本 → 工作表映射
+│   ├── demo.ts       # 演示数据生成器（设置页「生成演示数据」用）
+│   └── dataIO.ts     # 导出 / 导入完整备份
 ├── store/            # Zustand store 与 selector
 ├── hooks/            # useAmountInput / useProgressiveList / useNavMetrics
-├── utils/            # 日期、金额、id
+├── utils/            # 日期、金额、id、备份提醒、更新提示、提示闸门、引导、分享确认
 └── styles/           # 主题变量 tokens.scss、全局与页面公共样式
 
-scripts/              # 验收脚本、截图工具、微信 CLI 包装
+scripts/              # 19 套验收脚本、2 个截图工具、微信 CLI 包装、图标生成、文档同步
 docs/screenshots/     # README 用图
 ```
 
@@ -173,7 +175,7 @@ npm run build:weapp
 
 # islogin 预热：冷启动直接 upload 会卡在 initialize
 node scripts/wxcli.cjs islogin
-node scripts/wxcli.cjs upload -v "1.1.1" -d "版本说明"
+node scripts/wxcli.cjs upload -v "1.1.8" -d "版本说明"
 ```
 
 上传只是进了「开发版本」列表，**不会自动变成体验版，也不等于提交审核**。体验版要在 mp.weixin.qq.com 后台手动选中；审核通过后还要手动点「发布」。
