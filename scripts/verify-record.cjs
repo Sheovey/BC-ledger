@@ -259,6 +259,14 @@ async function tapText(page, selector, text) {
     await sleep(700);
     check('点进备注后数字键盘自动收起', (await page.$$('.keypad')).length === 0);
     check('自动收起后同样出现「继续输入」', Boolean(await page.$('.keypad-reopen')));
+
+    // 1.1.9：收起键盘时也必须能直接保存。原实现里「确定」长在 Keypad 内部，
+    // 点备注自动收键盘后保存入口跟着消失，用户得先把键盘唤回来才能提交。
+    const footConfirm = await page.$('.keypad-foot__confirm');
+    const footText = footConfirm ? (await footConfirm.text()).trim() : '';
+    check('收起键盘后底部出现「确定」', Boolean(footConfirm) && footText === '确定', footText || '不存在');
+    const footCls = footConfirm ? String(await footConfirm.attribute('class')) : '';
+    check('金额有效时底部「确定」可点', !footCls.includes('btn--muted'), footCls || '取不到 class');
   }
 
   // ---------- 4. 选分类（多选：同一一级下勾两个子分类） ----------

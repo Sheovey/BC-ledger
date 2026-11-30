@@ -155,6 +155,15 @@ export default function RecordPage() {
     back();
   };
 
+  /**
+   * 金额是否还没到可保存的状态。
+   *
+   * 余额模式允许 0（等于把余额调平），其余类型必须大于 0。
+   * 抽成变量是因为现在有两个保存入口——键盘上的「确定」、以及收起键盘后
+   * 底部条上的「确定」，两处必须用同一个判据，否则会出现一个能点一个不能点。
+   */
+  const confirmDisabled = type !== 'balance' && amount.resolveFen() <= 0;
+
   const save = () => {
     const rawFen = amount.resolveFen();
     const txType = type;
@@ -419,7 +428,7 @@ export default function RecordPage() {
 
       {keypadOpen ? (
         <Keypad
-          confirmDisabled={type !== 'balance' && amount.resolveFen() <= 0}
+          confirmDisabled={confirmDisabled}
           onConfirm={save}
           onPress={(key) => {
             // 按键盘任意键即视为回到金额输入，光标随之回来。
@@ -439,17 +448,30 @@ export default function RecordPage() {
           type={type}
         />
       ) : (
-        <View
-          className='keypad-reopen'
-          hoverClass='keypad-reopen--hover'
-          onClick={() => {
-            setKeypadOpen(true);
-            // 「继续输入」的语义就是接着输金额，没有光标等于让人不知道从哪下手
-            setAmountActive(true);
-          }}
-        >
-          <Icon name='edit' size={15} />
-          <Text className='keypad-reopen__label'>继续输入</Text>
+        <View className='keypad-foot'>
+          <View
+            className='keypad-reopen'
+            hoverClass='keypad-reopen--hover'
+            onClick={() => {
+              setKeypadOpen(true);
+              // 「继续输入」的语义就是接着输金额，没有光标等于让人不知道从哪下手
+              setAmountActive(true);
+            }}
+          >
+            <Icon name='edit' size={15} />
+            <Text className='keypad-reopen__label'>继续输入</Text>
+          </View>
+          {/* 收起键盘时也要能直接保存。
+              1.1.8 起点备注会自动收键盘，而「确定」原本长在 Keypad 内部，
+              键盘一收它也跟着消失 —— 用户填完备注就找不到保存入口，
+              只能先点「继续输入」把键盘唤回来（1.1.9 实机反馈）。 */}
+          <View
+            className={`btn btn--primary keypad-foot__confirm${confirmDisabled ? ' btn--muted' : ''}`}
+            hoverClass='btn--hover'
+            onClick={confirmDisabled ? undefined : save}
+          >
+            确定
+          </View>
         </View>
       )}
 

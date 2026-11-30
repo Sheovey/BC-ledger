@@ -615,17 +615,31 @@
 
 /* 键盘收起后的重开条。高度与把手一起构成「收起/展开」的一对，
    放在原来键盘的位置，避免收起后底部留一块空白让人以为页面坏了。 */
+/* 收起键盘后的底部条：左「继续输入」（次要）、右「确定」（主要）。
+   1.1.9 之前这里只有「继续输入」一条 —— 因为「确定」长在 Keypad 内部，
+   键盘一收，保存入口也跟着消失，用户填完备注得先把键盘唤回来才能保存。
+   容器接管原来那条的全宽背景、上边框与安全区内边距。 */
+.keypad-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
 .keypad-reopen {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 46px;
+  height: 44px;
   flex: 0 0 auto;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  box-sizing: content-box;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
+  padding: 0 14px;
+  border-radius: 13px;
+  background: var(--surface-3);
   font-size: 14.5px;
   color: var(--text-2);
   transition: background 0.16s ease;
@@ -633,6 +647,10 @@
 
 .keypad-reopen--hover {
   background: var(--surface-2);
+}
+
+.keypad-foot__confirm {
+  flex: 1;
 }
 
 .keypad__types {
