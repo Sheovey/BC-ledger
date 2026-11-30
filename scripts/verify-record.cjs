@@ -131,12 +131,13 @@ async function tapText(page, selector, text) {
   );
   check(
     '点备注/商家同时收起光标与数字键盘',
-    // 1.1.8 起改由 focusTextField 统一处理：光标让位 + 键盘收起。
-    // 只灭光标是不够的 —— Keypad 的显隐由 keypadOpen 单独控制，
-    // 光收光标，键盘还占着半个屏，系统键盘再弹上来就是两个键盘抢位置。
-    /const focusTextField = \(\) => \{[\s\S]{0,140}?setAmountActive\(false\)[\s\S]{0,90}?setKeypadOpen\(false\)/.test(
+    // 1.1.8 起由 leaveAmountInput 统一处理：光标让位 + 键盘收起。
+    // 1.1.9 把「打开设置面板」也接到同一套逻辑上，focusTextField 只是它的语义别名
+    //（点备注就是一次「离开金额输入」）。
+    /const leaveAmountInput = \(\) => \{[\s\S]{0,140}?setAmountActive\(false\)[\s\S]{0,90}?setKeypadOpen\(false\)/.test(
       RECORD_SRC,
     ) &&
+      /const focusTextField = leaveAmountInput/.test(RECORD_SRC) &&
       // 备注与商家各一处。onClick 兜自动化 tap（不触发 focus），onFocus 兜真机点击
       (RECORD_SRC.match(/onClick=\{focusTextField\}/g) || []).length === 2 &&
       (RECORD_SRC.match(/onFocus=\{focusTextField\}/g) || []).length === 2,
@@ -270,9 +271,19 @@ async function tapText(page, selector, text) {
   }
 
   // ---------- 4. 选分类（多选：同一一级下勾两个子分类） ----------
+  // 先把键盘叫回来，这样「点分类会收起键盘」才是被真实验证的行为，
+  // 而不是靠上一步（点备注）遗留的收起态蒙混过去。
+  const amountBox = await page.$('.record__amount-box');
+  if (amountBox) await amountBox.tap();
+  await sleep(700);
+  check('点金额区后键盘展开', (await page.$$('.keypad')).length === 1);
+
   const fieldsNow = await page.$$('.record__field');
   await fieldsNow[0].tap();
-  await sleep(600);
+  await sleep(700);
+  // 1.1.9：面板从底部盖上来、关掉后键盘又冒出来，看着像自己弹的；
+  // 而且选分类不改金额，键盘留着只是占位。所以打开面板一律先离开金额输入。
+  check('点分类时数字键盘自动收起', (await page.$$('.keypad')).length === 0);
   const roots = await page.$$('.cat-item');
   check('分类弹层打开', roots.length > 0, `根分类 ${roots.length} 个`);
   const doneBtn0 = await page.$('.sheet__foot .btn');

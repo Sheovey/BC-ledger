@@ -115,16 +115,33 @@ export default function RecordPage() {
   const [amountActive, setAmountActive] = useState(true);
 
   /**
-   * 从「输金额」切到「填文本」时统一调用：光标让位 + 数字键盘收起。
+   * 离开金额输入：光标让位 + 数字键盘收起。
    *
    * 只把 amountActive 置 false 是不够的——Keypad 的显隐由 keypadOpen 单独控制，
-   * 光灭光标键盘还占着半个屏，这就是「键盘没自动收起」的真正原因。
+   * 光灭光标键盘还占着半个屏。
    * 收起键盘不会丢已输入的金额（amount 状态在页面层，不在 Keypad 内部），
    * 要回去接着输，走「继续输入」或点金额区即可。
    */
-  const focusTextField = () => {
+  const leaveAmountInput = () => {
     setAmountActive(false);
     setKeypadOpen(false);
+  };
+
+  /** 点进备注/商家：文本输入抢走焦点，与「离开金额输入」是同一件事 */
+  const focusTextField = leaveAmountInput;
+
+  /**
+   * 打开设置面板（分类 / 时间 / 账户 / 转入 / 项目 / 模板）。
+   *
+   * 面板从底部盖上来时键盘被压在底下，面板一关它又冒出来，看着像自己弹的；
+   * 而且这几个动作都不涉及改金额，键盘留着只是占位。
+   * 所以统一按「离开金额输入」处理：关掉面板后底部是「继续输入 + 确定」，
+   * 想改金额点金额区即可。这样「键盘只在输金额时出现」才是一条一致的规则，
+   * 而不是「点备注收、点分类不收」。
+   */
+  const openSheet = (name: Exclude<SheetKind, null>) => {
+    leaveAmountInput();
+    setSheet(name);
   };
 
   const amount = useAmountInput({
@@ -291,7 +308,7 @@ export default function RecordPage() {
 
       <View className='record__types'>
         {templates.length > 0 && !existing ? (
-          <View className='record__type' onClick={() => setSheet('template')}>
+          <View className='record__type' onClick={() => openSheet('template')}>
             模板
           </View>
         ) : null}
@@ -337,7 +354,7 @@ export default function RecordPage() {
         ) : null}
 
         {type !== 'transfer' && type !== 'balance' ? (
-          <View className='record__field' onClick={() => setSheet('category')}>
+          <View className='record__field' onClick={() => openSheet('category')}>
             <Icon className='record__field-icon' name='shopping' size={18} />
             <Text className='record__field-label'>分类</Text>
             <Text className={`record__field-value ${categoryName ? '' : 'record__field-value--muted'}`}>
@@ -350,7 +367,7 @@ export default function RecordPage() {
           </View>
         ) : null}
 
-        <View className='record__field' onClick={() => setSheet('time')}>
+        <View className='record__field' onClick={() => openSheet('time')}>
           <Icon className='record__field-icon' name='calendar' size={18} />
           <Text className='record__field-label'>时间</Text>
           <Text className='record__field-value'>{formatDateTime(occurredAt)}</Text>
@@ -370,7 +387,7 @@ export default function RecordPage() {
           />
         </View>
 
-        <View className='record__field' onClick={() => setSheet('account')}>
+        <View className='record__field' onClick={() => openSheet('account')}>
           <Icon className='record__field-icon' name='wallet' size={18} />
           <Text className='record__field-label'>{type === 'transfer' ? '转出' : '账户'}</Text>
           <Text className={`record__field-value ${account ? '' : 'record__field-value--muted'}`}>
@@ -380,7 +397,7 @@ export default function RecordPage() {
         </View>
 
         {type === 'transfer' ? (
-          <View className='record__field' onClick={() => setSheet('toAccount')}>
+          <View className='record__field' onClick={() => openSheet('toAccount')}>
             <Icon className='record__field-icon' name='income' size={18} />
             <Text className='record__field-label'>转入</Text>
             <Text className={`record__field-value ${toAccount ? '' : 'record__field-value--muted'}`}>
@@ -391,7 +408,7 @@ export default function RecordPage() {
         ) : null}
 
         {type === 'expense' || type === 'income' ? (
-          <View className='record__field' onClick={() => setSheet('project')}>
+          <View className='record__field' onClick={() => openSheet('project')}>
             <Icon className='record__field-icon' name='project' size={18} />
             <Text className='record__field-label'>项目</Text>
             <Text className={`record__field-value ${projectId ? '' : 'record__field-value--muted'}`}>
