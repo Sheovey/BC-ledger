@@ -232,30 +232,39 @@ export default function StatsPage() {
           {view === 'pie' ? (
             <View className='donut-wrap'>
               <DonutChart
-                activeKey={active?.key ?? null}
+                /* 必须传 activeKey 本身，不能写 active?.key ?? null：
+                   active 在未选中时会回落到 items[0]，等于把「默认选中第一项」
+                   泄漏给了圆环——那样永远没有「所有块都不高亮」的初始态，
+                   中心也会一进页面就显示第一项而看不到总额。 */
+                activeKey={activeKey}
                 centerLabel={flow === 'expense' ? '总支出' : '总收入'}
                 currency={currency}
                 items={items}
                 onSelect={(key) => {
-                  // 圆环只切换选中，不折叠：点圆环的意图是「看这个分类」，
-                  // 结果把面板收起会很莫名其妙。折叠留给再点一次排行行。
+                  // 点同一块 = 取消高亮、回到总额；点另一块 = 换分类。
+                  // 取消时连 detailOpen 一起收，否则会出现「圆环没有高亮、
+                  // 排行却还展开着」的错位（与 resetSelection 同一个道理）。
+                  if (key === activeKey) {
+                    setActiveKey(null);
+                    setDetailOpen(false);
+                    return;
+                  }
                   setActiveKey(key);
                   setDetailOpen(true);
                 }}
                 total={total}
               />
-              {active ? (
+              {/* 金额与占比已移到圆环中心，这里只留分类名与笔数——
+                  两处都写一遍会让人以为它们可能是两个不同的数。
+                  条件用 activeKey 而不是 active：active 在未选中时会回落到
+                  items[0]，那样默认状态就会顶着一个「没高亮却在显示第一项」的说明块。 */}
+              {activeKey && active ? (
                 <View className='donut-caption'>
                   <View className='donut-caption__row'>
                     <Text className='donut-caption__name'>{active.name}</Text>
-                    <Text className='donut-caption__amount num'>
-                      {currency}
-                      {formatMoney(active.amount, { digits: 2 })}
-                    </Text>
-                    <Text className='donut-caption__percent'>({formatPercent(active.percent, 1)})</Text>
                   </View>
                   <View className='donut-caption__hint'>
-                    共 {active.count} 笔 · 点圆环换分类，点排行看明细
+                    共 {active.count} 笔 · 点圆环切换
                   </View>
                 </View>
               ) : null}

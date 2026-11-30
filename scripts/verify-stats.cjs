@@ -145,6 +145,14 @@ const count = async (page, selector) => (await page.$$(selector)).length;
     `页面 ${shownTotal} / 期望 ${expectTotal}`,
   );
 
+  // 1.1.9：默认（未选中任何块）时中心是「总支出 + 总额」，下方不该出现说明块。
+  // 说明块的条件必须用 activeKey 而不是 active —— active 在未选中时会回落到
+  // items[0]，那样就会出现「圆环没高亮、下方却在显示第一项」的错位。
+  const centerLabelEl = await page.$('.donut-center__label');
+  const defaultLabel = centerLabelEl ? (await centerLabelEl.text()).trim() : '';
+  check('默认状态中心显示「总支出」', defaultLabel === '总支出', defaultLabel);
+  check('默认状态没有分类说明块', !(await page.$('.donut-caption')));
+
   let rankRows = await count(page, '.rank-row');
   check('排行有 4 行', rankRows === 4, `${rankRows} 行`);
   // 明细面板绝不能也用 .rank-row，否则上面这条会数错；再拿分组容器数量兜一层
@@ -217,6 +225,16 @@ const count = async (page, selector) => (await page.$$(selector)).length;
   const captionName = await page.$('.donut-caption__name');
   const captionText = captionName ? (await captionName.text()).trim() : '';
   check('环形图下方说明跟随切换', captionText.length > 0, captionText);
+
+  // 点分组与点圆环共用 activeKey，所以中心也会跟着变：
+  // 上方小字从「总支出」换成占比，下方金额换成该分组的金额。
+  const centerLabelAfter = await page.$('.donut-center__label');
+  const labelAfter = centerLabelAfter ? (await centerLabelAfter.text()).trim() : '';
+  check('选中后中心小字变成占比', labelAfter.includes('%'), labelAfter);
+
+  const centerValueAfter = await page.$('.donut-center__value');
+  const valueAfter = centerValueAfter ? (await centerValueAfter.text()).replace(/\s/g, '') : '';
+  check('选中后中心金额不再是合计', valueAfter !== shownTotal, `${valueAfter} / 合计 ${shownTotal}`);
 
   detailPanels = await count(page, '.rank-detail');
   check('明细面板跟着换到第二组', detailPanels === 1, `${detailPanels} 个`);

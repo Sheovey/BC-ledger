@@ -135,6 +135,13 @@ async function rowTexts(page) {
     /confirmShareDone\(\)/.test(settingsSrc),
   );
 
+  // 导入的那份 JSON 就是当前数据的完整副本。不记的话，导入完立刻提示
+  // 「从未备份」—— 用户刚拿到一份完整文件却被说不安全，只会怀疑导入没成功。
+  check(
+    '导入后记录备份状态，不再误报「从未备份」',
+    /importData\([\s\S]{0,220}?markExported\(/.test(settingsSrc),
+  );
+
   // 「导出备份」与「本机自动存档」最容易被混为一谈，文案必须点出唯一关键差异：
   // 前者能换手机恢复，后者只是可跨设备查阅的 Excel，回灌不了。
   const shareRow = texts.find((t) => t.includes('发送最新存档到聊天')) || '';

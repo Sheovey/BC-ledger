@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Canvas } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import type { StatItem } from '@/store/selectors';
-import { formatMoney } from '@/utils/money';
+import { formatMoney, formatPercent } from '@/utils/money';
 
 /**
  * 环形图（小程序版）。
@@ -211,6 +211,17 @@ export function DonutChart({
     }
   };
 
+  /**
+   * 中心显示什么，取决于「有没有选中某一段」。
+   *
+   * 金额永远占中心主位，上方那行小字在「总支出/总收入」与「选中项占比」之间切换——
+   * 这样改名/换选中时金额不上下跳动，只有那一行小字在变，眼睛不用重新定位。
+   * 未选中时 activeKey 为 null，自然回落到总额，不需要额外的默认分支。
+   */
+  const activeSegment = segments.find((segment) => segment.key === activeKey) ?? null;
+  const centerTop = activeSegment ? formatPercent(activeSegment.percent, 1) : centerLabel;
+  const centerAmount = activeSegment ? activeSegment.amount : total;
+
   if (!items.length || total <= 0) {
     return (
       <View className='donut-empty' style={{ width: `${size}px`, height: `${size}px` }}>
@@ -229,10 +240,10 @@ export function DonutChart({
         type='2d'
       />
       <View className='donut-center'>
-        <View className='donut-center__label'>{centerLabel}</View>
+        <View className='donut-center__label'>{centerTop}</View>
         <View className='donut-center__value num'>
           {currency}
-          {formatMoney(total, { digits: 2 })}
+          {formatMoney(centerAmount, { digits: 2 })}
         </View>
       </View>
     </View>

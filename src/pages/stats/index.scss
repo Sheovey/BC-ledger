@@ -145,16 +145,8 @@
   color: var(--text);
 }
 
-.donut-caption__amount {
-  margin-left: 8px;
-}
-
-.donut-caption__percent {
-  margin-left: 6px;
-  font-size: 13.5px;
-  color: var(--text-3);
-}
-
+/* 1.1.9 起金额与占比移到圆环中心，说明块只留分类名与笔数，
+   __amount / __percent 两条规则随之删除（留着就是永不命中的死样式）。 */
 .donut-caption__hint {
   margin-top: 3px;
   font-size: 12.5px;

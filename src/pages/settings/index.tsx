@@ -230,6 +230,11 @@ export default function SettingsPage() {
     setPendingImport(null);
     if (!target?.data) return;
     importData(target.data);
+    // 导入的那份 JSON 就是当前数据的完整副本，等价于「手上已经有一份备份」。
+    // 不记的话，导入完会立刻提示「从未备份」—— 用户刚拿到一份完整文件，
+    // 却被说不安全，只会怀疑导入有没有成功。条数取导入文件自身的，
+    // 不要读 store（此刻状态是异步更新的，读到的还是旧值）。
+    markExported(target.data.txs.length);
     setStampTick((t) => t + 1);
     toast(target.message);
   };
