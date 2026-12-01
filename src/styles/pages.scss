@@ -653,6 +653,16 @@
   flex: 1;
 }
 
+/* 「确定」不可用时保留主色相、只降透明度。
+   不用 .btn--muted：那套会把底色换成 surface-3，与左边的「继续输入」撞成
+   两个一模一样的灰块，看不出哪个是主操作。降透明度则既显然不可点、
+   又仍然看得出它是这一屏的主按钮（与 .btn:disabled 的语言一致）。 */
+.keypad-foot__confirm--idle {
+  opacity: 0.42;
+  box-shadow: none;
+  pointer-events: none;
+}
+
 .keypad__types {
   display: flex;
   flex-direction: column;

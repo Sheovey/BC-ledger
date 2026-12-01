@@ -263,6 +263,9 @@
 .btn--muted {
   background: var(--surface-3);
   color: var(--text-3);
+  /* 必须显式清阴影：与 .btn--primary 同时挂载时，主色光晕会留在灰底下面，
+     看起来像一块灰色悬浮物，下方还有一圈淡橙 —— 2026-12-01 实机发现 */
+  box-shadow: none;
   pointer-events: none;
 }
 

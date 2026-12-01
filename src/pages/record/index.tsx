@@ -493,7 +493,7 @@ export default function RecordPage() {
               键盘一收它也跟着消失 —— 用户填完备注就找不到保存入口，
               只能先点「继续输入」把键盘唤回来（1.1.9 实机反馈）。 */}
           <View
-            className={`btn btn--primary keypad-foot__confirm${confirmDisabled ? ' btn--muted' : ''}`}
+            className={`btn btn--primary keypad-foot__confirm${confirmDisabled ? ' keypad-foot__confirm--idle' : ''}`}
             hoverClass='btn--hover'
             onClick={confirmDisabled ? undefined : save}
           >

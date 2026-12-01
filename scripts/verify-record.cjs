@@ -267,11 +267,11 @@ async function tapText(page, selector, text) {
     const footText = footConfirm ? (await footConfirm.text()).trim() : '';
     check('收起键盘后底部出现「确定」', Boolean(footConfirm) && footText === '确定', footText || '不存在');
     // 1.1.9 起高亮条件与 save() 的前置校验对齐：金额和分类缺一不可。
-    // 此刻只有金额、没有分类，所以应当是灰的 —— 亮着会给人「已经能存了」的错觉。
+    // 此刻只有金额、没有分类，所以应当是禁用态 —— 亮着会给人「已经能存了」的错觉。
     const footCls = footConfirm ? String(await footConfirm.attribute('class')) : '';
     check(
-      '只有金额没有分类时「确定」不高亮',
-      footCls.includes('btn--muted'),
+      '只有金额没有分类时「确定」为禁用态',
+      footCls.includes('keypad-foot__confirm--idle'),
       footCls || '取不到 class',
     );
   }
@@ -320,8 +320,8 @@ async function tapText(page, selector, text) {
   const footAfterCat = await page.$('.keypad-foot__confirm');
   const footClsAfter = footAfterCat ? String(await footAfterCat.attribute('class')) : '';
   check(
-    '金额与分类齐备后「确定」高亮',
-    !footClsAfter.includes('btn--muted'),
+    '金额与分类齐备后「确定」恢复主色',
+    !footClsAfter.includes('keypad-foot__confirm--idle'),
     footClsAfter || '取不到 class',
   );
   check(
