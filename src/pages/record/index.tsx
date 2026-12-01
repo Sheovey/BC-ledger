@@ -173,13 +173,23 @@ export default function RecordPage() {
   };
 
   /**
-   * 金额是否还没到可保存的状态。
+   * 是否还没到可保存的状态 —— 与 save() 的前置校验一一对应。
    *
-   * 余额模式允许 0（等于把余额调平），其余类型必须大于 0。
-   * 抽成变量是因为现在有两个保存入口——键盘上的「确定」、以及收起键盘后
-   * 底部条上的「确定」，两处必须用同一个判据，否则会出现一个能点一个不能点。
+   * 只有金额没有分类时不该亮：点下去只会被 toast 挡回来，按钮亮着反而给人
+   * 「已经可以存了」的错觉。反过来，缺什么这件事在表单上已经写得很清楚
+   * （分类行显示灰色的「选择分类」），所以按钮灰着不会让人不知道该干什么。
+   *
+   * 两个保存入口（键盘上的「确定」、底部条的「确定」）共用这一份判据，
+   * 否则会出现一个能点一个不能点。
    */
-  const confirmDisabled = type !== 'balance' && amount.resolveFen() <= 0;
+  const confirmDisabled = (() => {
+    if (type === 'balance') return !accountId;
+    if (amount.resolveFen() <= 0) return true;
+    if (!accountId) return true;
+    // 转账不需要分类，但必须有转入账户
+    if (type === 'transfer') return !toAccountId;
+    return !categoryId;
+  })();
 
   const save = () => {
     const rawFen = amount.resolveFen();

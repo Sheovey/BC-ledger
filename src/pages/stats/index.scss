@@ -103,17 +103,25 @@
   pointer-events: none;
 }
 
-.donut-center__label {
-  font-size: 13px;
-  color: var(--text-3);
-  line-height: 1.2;
-}
-
+/* 金额固定在第一行，切换选中时不上下跳动；下面那行小字在
+   「总支出/总收入」与「分类名 · 占比」之间切换。 */
 .donut-center__value {
-  margin-top: 3px;
   font-size: 23px;
   font-weight: 650;
   color: var(--text);
+  line-height: 1.2;
+}
+
+.donut-center__label {
+  margin-top: 4px;
+  /* 分类名可能较长，内径只有约 130px，超了就省略，别让它顶到圆环上 */
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-3);
   line-height: 1.2;
 }
 
@@ -126,32 +134,8 @@
   color: var(--text-3);
 }
 
-/* ---------- 环形图下方说明 ---------- */
-.donut-caption {
-  text-align: center;
-  margin-top: 2px;
-}
-
-.donut-caption__row {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  font-size: 15px;
-  color: var(--text-2);
-}
-
-.donut-caption__name {
-  font-weight: 600;
-  color: var(--text);
-}
-
-/* 1.1.9 起金额与占比移到圆环中心，说明块只留分类名与笔数，
-   __amount / __percent 两条规则随之删除（留着就是永不命中的死样式）。 */
-.donut-caption__hint {
-  margin-top: 3px;
-  font-size: 12.5px;
-  color: var(--text-3);
-}
+/* 1.1.9 起分类名与占比都在圆环中心，下方说明块整块删除
+   （__caption / __row / __name / __hint 四条规则一并移除）。 */
 
 /* ---------- 条形图 ---------- */
 /* Web 版 .bar-item__name 是 span 里嵌 span（名称 + 百分比），

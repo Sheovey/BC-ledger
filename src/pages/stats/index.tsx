@@ -254,20 +254,8 @@ export default function StatsPage() {
                 }}
                 total={total}
               />
-              {/* 金额与占比已移到圆环中心，这里只留分类名与笔数——
-                  两处都写一遍会让人以为它们可能是两个不同的数。
-                  条件用 activeKey 而不是 active：active 在未选中时会回落到
-                  items[0]，那样默认状态就会顶着一个「没高亮却在显示第一项」的说明块。 */}
-              {activeKey && active ? (
-                <View className='donut-caption'>
-                  <View className='donut-caption__row'>
-                    <Text className='donut-caption__name'>{active.name}</Text>
-                  </View>
-                  <View className='donut-caption__hint'>
-                    共 {active.count} 笔 · 点圆环切换
-                  </View>
-                </View>
-              ) : null}
+              {/* 1.1.9 起分类名与占比都在圆环中心，下方不再放说明块：
+                  同一组数字上下各写一遍，只会让人怀疑它们是不是两个不同的值。 */}
             </View>
           ) : (
             <View className='bar-list'>

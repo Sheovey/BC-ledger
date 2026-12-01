@@ -266,8 +266,14 @@ async function tapText(page, selector, text) {
     const footConfirm = await page.$('.keypad-foot__confirm');
     const footText = footConfirm ? (await footConfirm.text()).trim() : '';
     check('收起键盘后底部出现「确定」', Boolean(footConfirm) && footText === '确定', footText || '不存在');
+    // 1.1.9 起高亮条件与 save() 的前置校验对齐：金额和分类缺一不可。
+    // 此刻只有金额、没有分类，所以应当是灰的 —— 亮着会给人「已经能存了」的错觉。
     const footCls = footConfirm ? String(await footConfirm.attribute('class')) : '';
-    check('金额有效时底部「确定」可点', !footCls.includes('btn--muted'), footCls || '取不到 class');
+    check(
+      '只有金额没有分类时「确定」不高亮',
+      footCls.includes('btn--muted'),
+      footCls || '取不到 class',
+    );
   }
 
   // ---------- 4. 选分类（多选：同一一级下勾两个子分类） ----------
@@ -308,6 +314,16 @@ async function tapText(page, selector, text) {
   const fieldValues = await page.$$('.record__field-value');
   const catName = fieldValues[0] ? (await fieldValues[0].text()).trim() : '';
   check('分类已选中', catName !== '选择分类' && catName !== '', catName);
+
+  // 金额与分类齐了，「确定」应当亮起来。
+  // 此刻分类面板还开着，底部条在遮罩下面，但 DOM 里的 class 已经更新，读得到。
+  const footAfterCat = await page.$('.keypad-foot__confirm');
+  const footClsAfter = footAfterCat ? String(await footAfterCat.attribute('class')) : '';
+  check(
+    '金额与分类齐备后「确定」高亮',
+    !footClsAfter.includes('btn--muted'),
+    footClsAfter || '取不到 class',
+  );
   check(
     '同根多选会在分类名后标 +N',
     multiPicked === 2 ? /\+1$/.test(catName.replace(/\s/g, '')) || catName.includes('+1') : true,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Canvas } from '@tarojs/components';
+import { View, Text, Canvas } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import type { StatItem } from '@/store/selectors';
 import { formatMoney, formatPercent } from '@/utils/money';
@@ -214,13 +214,16 @@ export function DonutChart({
   /**
    * 中心显示什么，取决于「有没有选中某一段」。
    *
-   * 金额永远占中心主位，上方那行小字在「总支出/总收入」与「选中项占比」之间切换——
-   * 这样改名/换选中时金额不上下跳动，只有那一行小字在变，眼睛不用重新定位。
+   * 金额永远在第一行，切换选中时不动，只有下面那行小字在变：
+   * 默认是「总支出/总收入」，选中时是「分类名 · 占比」。
+   * 这样眼睛不用跟着金额重新定位，也不会出现「分类名跑到金额上面」的错位。
    * 未选中时 activeKey 为 null，自然回落到总额，不需要额外的默认分支。
    */
   const activeSegment = segments.find((segment) => segment.key === activeKey) ?? null;
-  const centerTop = activeSegment ? formatPercent(activeSegment.percent, 1) : centerLabel;
   const centerAmount = activeSegment ? activeSegment.amount : total;
+  const centerSub = activeSegment
+    ? `${activeSegment.name} · ${formatPercent(activeSegment.percent, 1)}`
+    : centerLabel;
 
   if (!items.length || total <= 0) {
     return (
@@ -240,11 +243,12 @@ export function DonutChart({
         type='2d'
       />
       <View className='donut-center'>
-        <View className='donut-center__label'>{centerTop}</View>
         <View className='donut-center__value num'>
           {currency}
           {formatMoney(centerAmount, { digits: 2 })}
         </View>
+        {/* 用 Text 而不是 View：分类名可能较长，需要 text-overflow 生效 */}
+        <Text className='donut-center__label'>{centerSub}</Text>
       </View>
     </View>
   );

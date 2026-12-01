@@ -222,15 +222,12 @@ const count = async (page, selector) => (await page.$$(selector)).length;
   check('点击排行第二行', tappedSecond);
   const openRows = await page.$$('.rank-row--open');
   check('点击排行行后展开态切换过去', openRows.length === 1, `${openRows.length} 个展开态`);
-  const captionName = await page.$('.donut-caption__name');
-  const captionText = captionName ? (await captionName.text()).trim() : '';
-  check('环形图下方说明跟随切换', captionText.length > 0, captionText);
-
-  // 点分组与点圆环共用 activeKey，所以中心也会跟着变：
-  // 上方小字从「总支出」换成占比，下方金额换成该分组的金额。
+  // 1.1.9：分类名与占比都进了圆环中心，下方不再有说明块。
+  // 点分组与点圆环共用 activeKey，所以中心会跟着变。
   const centerLabelAfter = await page.$('.donut-center__label');
   const labelAfter = centerLabelAfter ? (await centerLabelAfter.text()).trim() : '';
-  check('选中后中心小字变成占比', labelAfter.includes('%'), labelAfter);
+  check('选中后中心第二行是「分类名 · 占比」', labelAfter.includes('%'), labelAfter);
+  check('圆环下方不再有说明块', !(await page.$('.donut-caption')));
 
   const centerValueAfter = await page.$('.donut-center__value');
   const valueAfter = centerValueAfter ? (await centerValueAfter.text()).replace(/\s/g, '') : '';
@@ -248,13 +245,14 @@ const count = async (page, selector) => (await page.$$(selector)).length;
   await tapRankRow(0);
   detailPanels = await count(page, '.rank-detail');
   const openAfterCollapse = await count(page, '.rank-row--open');
-  const captionAfterCollapse = await page.$('.donut-caption__name');
   check('再点同一行可折叠明细', detailPanels === 0, `${detailPanels} 个`);
   // 折叠后排行行不能再留底色 —— 原来这里断言「仍保持唯一高亮 === 1」，
   // 那是把缺陷当成了正确行为：一行孤零零的灰底夹在白卡里，读起来像「禁用」。
   check('折叠后排行行不再有展开态底色', openAfterCollapse === 0, `${openAfterCollapse} 个`);
-  // 但圆环要保留选中：收起明细 ≠ 不再看这个分类
-  check('折叠后圆环仍标着该分类', Boolean(captionAfterCollapse), captionAfterCollapse ? '说明保留' : '说明丢了');
+  const centerAfterCollapse = await page.$('.donut-center__label');
+  const collapseText = centerAfterCollapse ? (await centerAfterCollapse.text()).trim() : '';
+  // 收起明细 ≠ 不再看这个分类：中心仍标着该分类（含占比）
+  check('折叠后中心仍标着该分类', collapseText.includes('%'), collapseText || '空白');
 
   // 展开回来，让后续维度切换的页面状态与「默认」一致
   await tapRankRow(0);
