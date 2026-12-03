@@ -80,7 +80,16 @@ export function DonutChart({
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const node = (info as any)?.node;
           if (!node) return;
-          const dpr = Taro.getWindowInfo ? Taro.getWindowInfo().pixelRatio : 2;
+          /**
+           * 画布分辨率上限取 2x。
+           *
+           * 原来直接用设备 pixelRatio：3x 设备下是 696×696，而圆环要画
+           * 1 个底圈 + N 个扇区，每次切换收支都要重头描一遍，填充量是 1x 的 9 倍。
+           * 232px 的细圆环在 2x 下已经看不出锯齿，减半的绘制量能直接缩短
+           * 「排行已刷新、圆环还差半拍」的窗口（2026-12-03 实机反馈后定位）。
+           */
+          const rawDpr = Taro.getWindowInfo ? Taro.getWindowInfo().pixelRatio : 2;
+          const dpr = Math.min(rawDpr, 2);
           node.width = size * dpr;
           node.height = size * dpr;
           const ctx = node.getContext('2d');
