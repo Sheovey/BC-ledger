@@ -125,11 +125,15 @@
   line-height: 1.2;
 }
 
-.donut-empty {
+/* 空态是「盖在 Canvas 上」而不是替换它：卸载节点会让下次绘制重新走一遍
+   selectorQuery + 50ms 等待，切换收支时圆环就慢半拍（2026-12-03 实机反馈） */
+.donut-empty-mask {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto;
   font-size: 14px;
   color: var(--text-3);
 }

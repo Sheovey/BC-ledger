@@ -221,14 +221,28 @@ export default function LedgerPage() {
   const swipeOrigin = useRef<SwipeOrigin | null>(null);
 
   /**
-   * 左右滑动切换月份档位。
-   * 停在「区间」时不响应 —— 那是用户自己选的一段日期，滑一下就没了太粗暴。
+   * 左右滑动：先在同一级内换档，走到尽头再翻到上一级。
+   *
+   * 二级（全部→支出→收入→转账→余额）滑到底后继续左滑，才翻到「本月」，
+   * 同时二级归位到第一项 —— 像翻书，先把这一页的小节读完再翻页；
+   * 右滑到头时翻回上一页，二级停在最后一项。
+   * 一级停在「区间」时不响应：那是用户自己选的一段日期，滑一下就没了太粗暴。
    */
-  const switchMonthBySwipe = (dir: 1 | -1) => {
-    const index = SWIPE_MONTHS.indexOf(monthFilter);
-    if (index < 0) return;
-    const next = SWIPE_MONTHS[index + dir];
-    if (next) setMonthFilter(next);
+  const switchBySwipe = (dir: 1 | -1) => {
+    const typeIndex = TYPE_FILTERS.findIndex((item) => item.key === typeFilter);
+    const nextTypeIndex = typeIndex + dir;
+    if (nextTypeIndex >= 0 && nextTypeIndex < TYPE_FILTERS.length) {
+      setTypeFilter(TYPE_FILTERS[nextTypeIndex].key);
+      return;
+    }
+
+    const monthIndex = SWIPE_MONTHS.indexOf(monthFilter);
+    if (monthIndex < 0) return;
+    const nextMonthIndex = monthIndex + dir;
+    if (nextMonthIndex < 0 || nextMonthIndex >= SWIPE_MONTHS.length) return;
+
+    setMonthFilter(SWIPE_MONTHS[nextMonthIndex]);
+    setTypeFilter(dir > 0 ? TYPE_FILTERS[0].key : TYPE_FILTERS[TYPE_FILTERS.length - 1].key);
   };
 
   const hasFilter = Boolean(keyword) || typeFilter !== 'all' || monthFilter !== 'all';
@@ -280,7 +294,7 @@ export default function LedgerPage() {
       onTouchEnd={(event) => {
         const dir = swipeEnd(event, swipeOrigin.current);
         swipeOrigin.current = null;
-        if (dir) switchMonthBySwipe(dir);
+        if (dir) switchBySwipe(dir);
       }}
     >
       {/* 状态栏垫高：custom 导航下页面从屏幕最顶画，不让出这块会被时间/电量盖住 */}

@@ -193,12 +193,13 @@
 
 /* 12.5px + --text-3 是 2026-11-18 老板实机反馈「看着小、颜色浅」后调的：
    --text-3(#9aa1ad) 对比度只有 2.37:1，低于 WCAG AA 的 4.5:1，
-   小字号叠低对比度是最难读的组合。涨到主力档 14.5 并加深到 --text-2。 */
+   小字号叠低对比度是最难读的组合。涨到主力档 14.5 并加深到 --text-2。
+   2026-12-03 再次反馈「还想再往上调」→ 15.5 / 600，成为这一屏的标题级。 */
 .ledger-totals__label {
   display: block;
   text-align: center;
-  font-size: 14.5px;
-  font-weight: 500;
+  font-size: 15.5px;
+  font-weight: 600;
   color: var(--text-2);
   margin-bottom: 9px;
 }

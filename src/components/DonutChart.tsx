@@ -100,9 +100,12 @@ export function DonutChart({
   // 数据或选中项变了就重绘
   useEffect(() => {
     const ctx = ctxRef.current;
-    if (!ready || !ctx || !segments.length || total <= 0) return;
+    if (!ready || !ctx) return;
 
+    // 先清空再判断：空数据时也必须擦掉上一组，否则切到「收入（0 笔）」
+    // 会留着支出的环，看起来像没刷新
     ctx.clearRect(0, 0, size, size);
+    if (!segments.length || total <= 0) return;
     const center = size / 2;
 
     // 底圈：占位提示「一圈有多粗」
@@ -225,13 +228,15 @@ export function DonutChart({
     ? `${activeSegment.name} · ${formatPercent(activeSegment.percent, 1)}`
     : centerLabel;
 
-  if (!items.length || total <= 0) {
-    return (
-      <View className='donut-empty' style={{ width: `${size}px`, height: `${size}px` }}>
-        该时间段暂无数据
-      </View>
-    );
-  }
+  /**
+   * 空数据时不卸载 Canvas，只盖一层提示。
+   *
+   * 原来空态是提前 return 一个纯文字块，Canvas 随之销毁；等切回有数据的方向，
+   * 又要重新走一遍 selectorQuery + 50ms 等待才画得出来。表现就是
+   * 「排行先变、圆环慢半拍」（2026-12-03 老板实机反馈）。
+   * 保留节点之后，切换只触发重绘，不再重新初始化。
+   */
+  const isEmpty = !items.length || total <= 0;
 
   return (
     <View className='donut-canvas-wrap' style={{ width: `${size}px`, height: `${size}px` }}>
@@ -242,14 +247,20 @@ export function DonutChart({
         style={{ width: `${size}px`, height: `${size}px` }}
         type='2d'
       />
-      <View className='donut-center'>
-        <View className='donut-center__value num'>
-          {currency}
-          {formatMoney(centerAmount, { digits: 2 })}
+      {isEmpty ? (
+        <View className='donut-empty-mask' style={{ width: `${size}px`, height: `${size}px` }}>
+          该时间段暂无数据
         </View>
-        {/* 用 Text 而不是 View：分类名可能较长，需要 text-overflow 生效 */}
-        <Text className='donut-center__label'>{centerSub}</Text>
-      </View>
+      ) : (
+        <View className='donut-center'>
+          <View className='donut-center__value num'>
+            {currency}
+            {formatMoney(centerAmount, { digits: 2 })}
+          </View>
+          {/* 用 Text 而不是 View：分类名可能较长，需要 text-overflow 生效 */}
+          <Text className='donut-center__label'>{centerSub}</Text>
+        </View>
+      )}
     </View>
   );
 }

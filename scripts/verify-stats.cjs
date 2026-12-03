@@ -355,6 +355,13 @@ const count = async (page, selector) => (await page.$$(selector)).length;
     '滑动顺序为支出在前、收入在后',
     /SWIPE_FLOWS[\s\S]{0,60}\['expense', 'income'\]/.test(statsSrc),
   );
+  check(
+    '滑动先切收支、到尽头才翻一级',
+    (() => {
+      const fn = statsSrc.match(/const switchBySwipe = \(dir[\s\S]*?\n  \};/);
+      return Boolean(fn) && /setFlow/.test(fn[0]) && /changeRangeKind/.test(fn[0]);
+    })(),
+  );
 
   await mp.disconnect();
   const failed = results.filter((r) => !r.pass);

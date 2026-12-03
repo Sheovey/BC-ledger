@@ -364,6 +364,13 @@ const domMonths = async (page) => {
     '滑动档位为全部/本月/上月，不含区间',
     /SWIPE_MONTHS: MonthFilter\[\] = \['all', 'current', 'prev'\]/.test(ledgerSrc),
   );
+  check(
+    '滑动先切二级、到尽头才翻一级',
+    (() => {
+      const fn = ledgerSrc.match(/const switchBySwipe = \(dir[\s\S]*?\n  \};/);
+      return Boolean(fn) && /setTypeFilter/.test(fn[0]) && /setMonthFilter/.test(fn[0]);
+    })(),
+  );
 
   await mp.disconnect();
   const failed = results.filter((r) => !r.pass);

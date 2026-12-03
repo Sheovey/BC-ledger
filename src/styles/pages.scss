@@ -29,6 +29,8 @@
 .home-stat {
   background: var(--surface);
   padding: 12px 14px;
+  /* 三格等宽、字数相近，居中比左对齐更稳；左对齐时右侧会留出参差不齐的空白 */
+  text-align: center;
 }
 
 /* 2026-12-03 老板反馈「太小、不够醒目」：数值 17→20、标签 12.5→13.5。

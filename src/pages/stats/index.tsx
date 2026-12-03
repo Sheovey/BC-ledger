@@ -72,13 +72,6 @@ export default function StatsPage() {
 
   /** 滑动起点：touchstart 记录，touchend 判定后清空 */
   const swipeOrigin = useRef<SwipeOrigin | null>(null);
-
-  /** 左右滑动切换支出/收入。左滑是往后一项（支出 → 收入），与页面上的排布一致 */
-  const switchFlowBySwipe = (dir: 1 | -1) => {
-    const index = SWIPE_FLOWS.indexOf(flow);
-    const next = SWIPE_FLOWS[index + dir];
-    if (next) setFlow(next);
-  };
   const [rangeKind, setRangeKind] = useState<RangeKind>('month');
   const [range, setRange] = useState<DateRange>(() =>
     resolveRange('month', todayStr(), data.settings.monthStartDay),
@@ -150,6 +143,24 @@ export default function StatsPage() {
     resetSelection();
   };
 
+  /**
+   * 左右滑动：先在 支出/收入 之间换，走到尽头再翻到上一级（日/周/月/年）。
+   * 与流水页同一套「先读小节、再翻页」的语义。
+   */
+  const switchBySwipe = (dir: 1 | -1) => {
+    const flowIndex = SWIPE_FLOWS.indexOf(flow);
+    const nextFlowIndex = flowIndex + dir;
+    if (nextFlowIndex >= 0 && nextFlowIndex < SWIPE_FLOWS.length) {
+      setFlow(SWIPE_FLOWS[nextFlowIndex]);
+      return;
+    }
+
+    const rangeIndex = RANGE_TABS.findIndex((tab) => tab.key === rangeKind);
+    const nextRangeIndex = rangeIndex + dir;
+    if (nextRangeIndex < 0 || nextRangeIndex >= RANGE_TABS.length) return;
+    changeRangeKind(RANGE_TABS[nextRangeIndex].key);
+  };
+
   const move = (direction: -1 | 1) => {
     setRange((prev) => shiftRange(prev, direction, data.settings.monthStartDay));
     resetSelection();
@@ -174,7 +185,7 @@ export default function StatsPage() {
       onTouchEnd={(event) => {
         const dir = swipeEnd(event, swipeOrigin.current);
         swipeOrigin.current = null;
-        if (dir) switchFlowBySwipe(dir);
+        if (dir) switchBySwipe(dir);
       }}
     >
       <View style={{ height: `${nav.statusBar}px` }} />
