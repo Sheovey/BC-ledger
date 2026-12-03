@@ -36,7 +36,9 @@ function check(label, ok, detail) {
 
 /** 页面断言表：key 必须有内容，must 是空态应命中的文案之一（任一即可） */
 const PAGES = [
-  { path: 'pages/home/index', name: '首页', key: '.home-hero', must: ['还没有任何流水'] },
+  // 1.1.9 起首页顶部没有 hero 区，锚点换成「本月三指标」——
+  // 它是首页唯一无条件渲染的区块（账本卡片、最大支出都可能为空）
+  { path: 'pages/home/index', name: '首页', key: '.home-stat-row', must: ['还没有任何流水'] },
   { path: 'pages/ledger/index', name: '流水', key: '.empty', must: ['没有记录'] },
   { path: 'pages/stats/index', name: '图表', key: '.shell', must: [] },
   { path: 'pages/record/index', name: '记一笔', key: '.keypad', must: [] },
@@ -139,9 +141,10 @@ async function emptyText(page) {
   await mp.reLaunch('/pages/home/index');
   await sleep(1000);
   const homePage = await mp.currentPage();
-  const totalEl = await homePage.$('.home-total__value');
+  // 1.1.9 起首页不再显示净资产（顶部整块去掉），改看「本月支出」这个一定存在的指标
+  const totalEl = await homePage.$('.home-stat__value');
   const totalTxt = totalEl ? (await totalEl.text()).trim() : '';
-  check('净资产显示 0 而不是空白', /0\.00/.test(totalTxt), totalTxt || '空白');
+  check('本月支出显示 0 而不是空白', /0\.00/.test(totalTxt), totalTxt || '空白');
 
   const statValues = await homePage.$$('.home-stat__value');
   const statTexts = [];

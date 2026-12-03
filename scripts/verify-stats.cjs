@@ -340,6 +340,22 @@ const count = async (page, selector) => (await page.$$(selector)).length;
     console.log('截图失败（不影响结论）:', e.message);
   }
 
+  // ---------- 左右滑动（静态断言） ----------
+  // automator 无法真实模拟 touch 滑动，这里验证接线与切换顺序，
+  // 实际手感需真机确认。
+  const statsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'pages', 'stats', 'index.tsx'),
+    'utf8',
+  );
+  check(
+    '图表页绑定了横向滑动',
+    /onTouchStart=\{[^}]*swipeStart\(/.test(statsSrc) && /onTouchEnd=\{[^}]*swipeEnd\(/.test(statsSrc),
+  );
+  check(
+    '滑动顺序为支出在前、收入在后',
+    /SWIPE_FLOWS[\s\S]{0,60}\['expense', 'income'\]/.test(statsSrc),
+  );
+
   await mp.disconnect();
   const failed = results.filter((r) => !r.pass);
   console.log(`\n合计 ${results.length} 项，通过 ${results.length - failed.length}，失败 ${failed.length}`);

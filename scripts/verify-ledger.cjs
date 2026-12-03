@@ -349,6 +349,22 @@ const domMonths = async (page) => {
     console.log('截图失败（不影响结论）:', e.message);
   }
 
+  // ---------- 左右滑动（静态断言） ----------
+  // automator 无法真实模拟 touch 滑动，这里只验证「接线」与「档位顺序」，
+  // 实际手感（阈值是否合适、会不会与纵向滚动打架）需真机确认。
+  const ledgerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'pages', 'ledger', 'index.tsx'),
+    'utf8',
+  );
+  check(
+    '流水页绑定了横向滑动',
+    /onTouchStart=\{[^}]*swipeStart\(/.test(ledgerSrc) && /onTouchEnd=\{[^}]*swipeEnd\(/.test(ledgerSrc),
+  );
+  check(
+    '滑动档位为全部/本月/上月，不含区间',
+    /SWIPE_MONTHS: MonthFilter\[\] = \['all', 'current', 'prev'\]/.test(ledgerSrc),
+  );
+
   await mp.disconnect();
   const failed = results.filter((r) => !r.pass);
   console.log(`\n合计 ${results.length} 项，通过 ${results.length - failed.length}，失败 ${failed.length}`);

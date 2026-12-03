@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useDidShow } from '@tarojs/taro';
 import { View, Text } from '@tarojs/components';
+import { swipeEnd, swipeStart, type SwipeOrigin } from '@/utils/swipe';
 import type { DateRange, RangeKind, StatDimension } from '@/types';
 import { useStore } from '@/store/useStore';
 import { useUiStore } from '@/store/ui';
@@ -44,6 +45,9 @@ const DIMENSIONS: Array<{ key: StatDimension; label: string }> = [
   { key: 'merchant', label: '商家' },
 ];
 
+/** 左右滑动可切换的收支口径。支出在前，与页面上分段控件的排布一致 */
+const SWIPE_FLOWS: Array<'expense' | 'income'> = ['expense', 'income'];
+
 const RANGE_TABS: Array<{ key: RangeKind; label: string }> = [
   { key: 'day', label: '日' },
   { key: 'week', label: '周' },
@@ -65,6 +69,16 @@ export default function StatsPage() {
 
   const [dimension, setDimension] = useState<StatDimension>('category');
   const [flow, setFlow] = useState<'expense' | 'income'>('expense');
+
+  /** 滑动起点：touchstart 记录，touchend 判定后清空 */
+  const swipeOrigin = useRef<SwipeOrigin | null>(null);
+
+  /** 左右滑动切换支出/收入。左滑是往后一项（支出 → 收入），与页面上的排布一致 */
+  const switchFlowBySwipe = (dir: 1 | -1) => {
+    const index = SWIPE_FLOWS.indexOf(flow);
+    const next = SWIPE_FLOWS[index + dir];
+    if (next) setFlow(next);
+  };
   const [rangeKind, setRangeKind] = useState<RangeKind>('month');
   const [range, setRange] = useState<DateRange>(() =>
     resolveRange('month', todayStr(), data.settings.monthStartDay),
@@ -152,7 +166,17 @@ export default function StatsPage() {
   const dimensionLabel = DIMENSIONS.find((d) => d.key === dimension)?.label ?? '分类';
 
   return (
-    <View className='shell'>
+    <View
+      className='shell'
+      onTouchStart={(event) => {
+        swipeOrigin.current = swipeStart(event);
+      }}
+      onTouchEnd={(event) => {
+        const dir = swipeEnd(event, swipeOrigin.current);
+        swipeOrigin.current = null;
+        if (dir) switchFlowBySwipe(dir);
+      }}
+    >
       <View style={{ height: `${nav.statusBar}px` }} />
       <View className='stats-head' style={{ paddingRight: `${nav.rightInset}px` }}>
         <View className='stats-head__main'>

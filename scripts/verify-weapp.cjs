@@ -49,16 +49,14 @@ const withTimeout = (p, ms, label) =>
   const page = await mp.currentPage();
   check('启动后停在首页', page.path === 'pages/home/index', page.path);
 
-  const hero = await page.$('.home-hero');
-  check('首页主卡渲染出来（未白屏）', Boolean(hero));
+  // 1.1.9 起首页顶部没有 hero 区了（月份标题行与净资产大数字都去掉），
+  // 改用「本月三指标」验证主内容已渲染 —— 它是首页最核心、且一定存在的区块。
+  const statRow = await page.$('.home-stat-row');
+  check('首页主内容渲染出来（未白屏）', Boolean(statRow));
 
-  const totalValue = await page.$('.home-total__value');
-  if (totalValue) {
-    const txt = (await totalValue.text()).trim();
-    check('净资产有内容', txt.length > 0, txt);
-  } else {
-    check('净资产有内容', false, '未找到 .home-total__value');
-  }
+  const statValues = await page.$$('.home-stat__value');
+  const firstStat = statValues.length ? (await statValues[0].text()).trim() : '';
+  check('本月支出有内容', firstStat.length > 0, firstStat || '未找到 .home-stat__value');
 
   const labels = await page.$$('.home-stat__label');
   const labelTexts = [];

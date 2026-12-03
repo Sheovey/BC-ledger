@@ -3,40 +3,23 @@
    ============================================================ */
 
 /* ---------- 首页 ---------- */
-.home-hero {
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 0;
-}
+/* 1.1.9 起首页不再有顶部标题区（.home-hero / .home-greeting 随之删除），
+   页面直接从「我的账本」开始；导航栏是默认样式，内容本来就在其下方，
+   不需要额外的安全区留白。 */
 
-.home-greeting {
-  font-size: 14px;
-  color: var(--text-3);
-}
+/* 1.1.9 起首页不再显示净资产/净欠款大数字，.home-total 三条规则随之删除 */
 
-.home-total {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.home-total__value {
-  font-size: 34px;
-  font-weight: 650;
-  letter-spacing: -1.2px;
-  line-height: 1.1;
-}
-
-.home-total__unit {
-  font-size: 14px;
-  color: var(--text-3);
-  padding-bottom: 5px;
+/* 本月三指标 + 搜索框的统一容器：左右内边距与 .section 一致，
+   上间距同样取 20px，避免与 .section 的 margin-top 叠成 40px */
+.home-stats-wrap {
+  padding: 0 16px;
+  margin-top: 20px;
 }
 
 .home-stat-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 1px;
-  margin-top: 16px;
   background: var(--line);
   border-radius: var(--radius);
   overflow: hidden;
@@ -48,16 +31,18 @@
   padding: 12px 14px;
 }
 
+/* 2026-12-03 老板反馈「太小、不够醒目」：数值 17→20、标签 12.5→13.5。
+   首页最常看的就是这三个数，它们本该是最重的一层信息。 */
 .home-stat__label {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--text-3);
 }
 
 .home-stat__value {
-  font-size: 17px;
-  font-weight: 620;
-  margin-top: 3px;
-  letter-spacing: -0.3px;
+  font-size: 20px;
+  font-weight: 650;
+  margin-top: 4px;
+  letter-spacing: -0.4px;
 }
 
 .search-bar {

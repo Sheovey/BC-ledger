@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, Picker } from '@tarojs/components';
 import { useDidShow, useReachBottom } from '@tarojs/taro';
 import type { Tx, TxType } from '@/types';
@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { TxRow, EmptyState } from '@/components/TxRow';
 import { Sheet } from '@/components/Sheet';
 import { useNavMetrics } from '@/hooks/useNavMetrics';
+import { swipeEnd, swipeStart, type SwipeOrigin } from '@/utils/swipe';
 import { useProgressiveList } from '@/hooks/useProgressiveList';
 import {
   getBook,
@@ -64,6 +65,14 @@ const MONTH_FILTERS: Array<{ key: MonthFilter; label: string }> = [
   { key: 'prev', label: '上月' },
   { key: 'range', label: '区间' },
 ];
+
+/**
+ * 左右滑动可切换的档位顺序。
+ *
+ * 「区间」刻意不在其中：它需要用户选日期，滑到一半突然弹日期选择器太突兀，
+ * 而且从区间再往后滑该去哪也没有明确答案。它仍然只能点。
+ */
+const SWIPE_MONTHS: MonthFilter[] = ['all', 'current', 'prev'];
 
 /** 每次加载的条数。30 条约 1.5-2 屏，滑动连贯且首屏渲染快。 */
 const PAGE_SIZE = 30;
@@ -208,6 +217,20 @@ export default function LedgerPage() {
 
   const groups = useMemo(() => groupByMonthDay(visible), [visible]);
   const books = visibleBooks(data);
+  /** 滑动起点：touchstart 记录，touchend 判定后清空 */
+  const swipeOrigin = useRef<SwipeOrigin | null>(null);
+
+  /**
+   * 左右滑动切换月份档位。
+   * 停在「区间」时不响应 —— 那是用户自己选的一段日期，滑一下就没了太粗暴。
+   */
+  const switchMonthBySwipe = (dir: 1 | -1) => {
+    const index = SWIPE_MONTHS.indexOf(monthFilter);
+    if (index < 0) return;
+    const next = SWIPE_MONTHS[index + dir];
+    if (next) setMonthFilter(next);
+  };
+
   const hasFilter = Boolean(keyword) || typeFilter !== 'all' || monthFilter !== 'all';
 
   useReachBottom(() => {
@@ -249,7 +272,17 @@ export default function LedgerPage() {
       : '区间';
 
   return (
-    <View className='shell'>
+    <View
+      className='shell'
+      onTouchStart={(event) => {
+        swipeOrigin.current = swipeStart(event);
+      }}
+      onTouchEnd={(event) => {
+        const dir = swipeEnd(event, swipeOrigin.current);
+        swipeOrigin.current = null;
+        if (dir) switchMonthBySwipe(dir);
+      }}
+    >
       {/* 状态栏垫高：custom 导航下页面从屏幕最顶画，不让出这块会被时间/电量盖住 */}
       <View style={{ height: `${nav.statusBar}px` }} />
 

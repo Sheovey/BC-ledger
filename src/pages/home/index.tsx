@@ -87,50 +87,9 @@ export default function HomePage() {
 
   return (
     <View className='shell'>
-      <View className='home-hero'>
-        <View className='home-greeting'>
-          {new Date().getMonth() + 1} 月 · {book.name}
-        </View>
-        <View className='home-total'>
-          <Text className='home-total__value num'>
-            {formatMoney(Math.abs(stats.assets.net), { digits: 2 })}
-          </Text>
-          <Text className='home-total__unit'>
-            {stats.assets.net >= 0 ? '净资产（元）' : '净欠款（元）'}
-          </Text>
-        </View>
-
-        <View className='home-stat-row'>
-          <View className='home-stat'>
-            <View className='home-stat__label'>本月支出</View>
-            <View className='home-stat__value num amount-expense'>
-              {formatMoney(stats.totals.expense, { digits: 2 })}
-            </View>
-          </View>
-          <View className='home-stat'>
-            <View className='home-stat__label'>本月收入</View>
-            <View className='home-stat__value num amount-income'>
-              {formatMoney(stats.totals.income, { digits: 2 })}
-            </View>
-          </View>
-          <View className='home-stat'>
-            <View className='home-stat__label'>本月结余</View>
-            <View className='home-stat__value num'>
-              {formatMoney(stats.totals.net, { digits: 2 })}
-            </View>
-          </View>
-        </View>
-
-        <View
-          className='search-bar'
-          onClick={() => replaceTo({ name: 'ledger' })}
-          style={{ marginTop: 14, width: '100%' }}
-        >
-          <Icon name='search' size={17} />
-          <Text className='search-bar__ph'>搜索备注、商家、分类或金额</Text>
-          <Icon name='forward' size={16} />
-        </View>
-      </View>
+      {/* 顶部不再有任何标题行：老板要求「月份 · 账本名」和净资产大数字都去掉，
+          首页直接从「我的账本」开始。账本名在下方卡片里已经写着，
+          再在顶上重复一遍只是占地方。 */}
 
       <View className='section'>
         <View className='section__head'>
@@ -184,6 +143,41 @@ export default function HomePage() {
         >
           <Icon name='plus' size={16} />
           新建账本
+        </View>
+      </View>
+
+      {/* 本月三指标紧跟账本，搜索框跟在其后。
+          容器统一提供左右 16px 与上间距，避免与 .section 的内边距叠加。 */}
+      <View className='home-stats-wrap'>
+        <View className='home-stat-row'>
+          <View className='home-stat'>
+            <View className='home-stat__label'>本月支出</View>
+            <View className='home-stat__value num amount-expense'>
+              {formatMoney(stats.totals.expense, { digits: 2 })}
+            </View>
+          </View>
+          <View className='home-stat'>
+            <View className='home-stat__label'>本月收入</View>
+            <View className='home-stat__value num amount-income'>
+              {formatMoney(stats.totals.income, { digits: 2 })}
+            </View>
+          </View>
+          <View className='home-stat'>
+            <View className='home-stat__label'>本月结余</View>
+            <View className='home-stat__value num'>
+              {formatMoney(stats.totals.net, { digits: 2 })}
+            </View>
+          </View>
+        </View>
+
+        <View
+          className='search-bar'
+          onClick={() => replaceTo({ name: 'ledger' })}
+          style={{ marginTop: 14 }}
+        >
+          <Icon name='search' size={17} />
+          <Text className='search-bar__ph'>搜索备注、商家、分类或金额</Text>
+          <Icon name='forward' size={16} />
         </View>
       </View>
 
