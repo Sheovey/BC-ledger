@@ -144,21 +144,18 @@ export default function StatsPage() {
   };
 
   /**
-   * 左右滑动：先在 支出/收入 之间换，走到尽头再翻到上一级（日/周/月/年）。
-   * 与流水页同一套「先读小节、再翻页」的语义。
+   * 左右滑动只在「支出 / 收入」之间切换，到头即止，不翻到日/周/月/年。
+   *
+   * 「日/周/月/年」是看多长的一段，「支出/收入」是看哪一类，两者不是同一维度
+   * 上的相邻档位 —— 滑一下就跨过去会让人以为滑动越界了。
+   * 老板 2026-12-03 明确要求限定在收支两档。
    */
   const switchBySwipe = (dir: 1 | -1) => {
     const flowIndex = SWIPE_FLOWS.indexOf(flow);
     const nextFlowIndex = flowIndex + dir;
     if (nextFlowIndex >= 0 && nextFlowIndex < SWIPE_FLOWS.length) {
       setFlow(SWIPE_FLOWS[nextFlowIndex]);
-      return;
     }
-
-    const rangeIndex = RANGE_TABS.findIndex((tab) => tab.key === rangeKind);
-    const nextRangeIndex = rangeIndex + dir;
-    if (nextRangeIndex < 0 || nextRangeIndex >= RANGE_TABS.length) return;
-    changeRangeKind(RANGE_TABS[nextRangeIndex].key);
   };
 
   const move = (direction: -1 | 1) => {

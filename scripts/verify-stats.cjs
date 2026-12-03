@@ -356,10 +356,10 @@ const count = async (page, selector) => (await page.$$(selector)).length;
     /SWIPE_FLOWS[\s\S]{0,60}\['expense', 'income'\]/.test(statsSrc),
   );
   check(
-    '滑动先切收支、到尽头才翻一级',
+    '滑动只在收支两档之间切换，不跨到日/周/月/年',
     (() => {
       const fn = statsSrc.match(/const switchBySwipe = \(dir[\s\S]*?\n  \};/);
-      return Boolean(fn) && /setFlow/.test(fn[0]) && /changeRangeKind/.test(fn[0]);
+      return Boolean(fn) && /setFlow/.test(fn[0]) && !/changeRangeKind/.test(fn[0]);
     })(),
   );
 

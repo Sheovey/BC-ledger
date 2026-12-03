@@ -67,6 +67,15 @@ const MONTH_FILTERS: Array<{ key: MonthFilter; label: string }> = [
 ];
 
 /**
+ * 默认二级筛选。
+ *
+ * 「支出」是记账场景里最常看的一类，进来就能看到花销，不用先点一下。
+ * 它同时参与 hasFilter 判断 —— **默认值不算「用户筛过」**，否则新用户首屏
+ * 空态会显示「清除筛选条件」而不是「记一笔」，等于还没筛就让他清。
+ */
+const DEFAULT_TYPE_FILTER: TxType | 'all' = 'expense';
+
+/**
  * 左右滑动可切换的档位顺序。
  *
  * 「区间」刻意不在其中：它需要用户选日期，滑到一半突然弹日期选择器太突兀，
@@ -128,7 +137,7 @@ export default function LedgerPage() {
   const book = getBook(data);
   const [bookId, setBookId] = useState(book?.id ?? '');
   const [keyword, setKeyword] = useState('');
-  const [typeFilter, setTypeFilter] = useState<TxType | 'all'>('all');
+  const [typeFilter, setTypeFilter] = useState<TxType | 'all'>(DEFAULT_TYPE_FILTER);
   const [monthFilter, setMonthFilter] = useState<MonthFilter>('all');
   const [bookSheet, setBookSheet] = useState(false);
   /** 已确认的月份区间（`YYYY-MM`）；切到别的筛选再切回来能直接回填，不用重选 */
@@ -245,7 +254,17 @@ export default function LedgerPage() {
     setTypeFilter(dir > 0 ? TYPE_FILTERS[0].key : TYPE_FILTERS[TYPE_FILTERS.length - 1].key);
   };
 
-  const hasFilter = Boolean(keyword) || typeFilter !== 'all' || monthFilter !== 'all';
+  /**
+   * 是否处于「用户主动筛过」的状态。
+   *
+   * 「全部」和默认值（支出）都算没筛：前者是用户主动要看的全集，后者是
+   * 进页面时的常态。只有偏离这两者才算筛过 —— 否则新用户首屏空态就会
+   * 显示「清除筛选条件」，等于还没筛就让人清。
+   */
+  const hasFilter =
+    Boolean(keyword) ||
+    (typeFilter !== 'all' && typeFilter !== DEFAULT_TYPE_FILTER) ||
+    monthFilter !== 'all';
 
   useReachBottom(() => {
     if (hasMore) page.loadMore();
@@ -253,6 +272,8 @@ export default function LedgerPage() {
 
   const clearFilters = () => {
     setKeyword('');
+    // 回到「全部」而不是默认的「支出」：清除筛选的语义是「把被我筛掉的那部分
+    // 也放出来」，用户点它想看的是全集，不是进页面时的样子
     setTypeFilter('all');
     setMonthFilter('all');
   };

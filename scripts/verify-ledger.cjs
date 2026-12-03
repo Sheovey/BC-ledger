@@ -142,6 +142,24 @@ const domMonths = async (page) => {
   page = await waitForPage(mp, 'pages/ledger/index');
   check('进入流水页', page.path.includes('pages/ledger/index'), page.path);
 
+  // 1.1.9 起默认落在「支出」。先确认这一点，再切回「全部」——
+  // 后面的基线（4 笔记录、4 行、合计收入）都是按「全部」写的
+  const activeChip = await page.$('.ledger-chip-row .chip--active');
+  const activeChipText = activeChip ? (await activeChip.text()).trim() : '';
+  check('默认二级筛选为「支出」', activeChipText === '支出', activeChipText || '未找到选中项');
+
+  const typeChips = await page.$$('.ledger-chip-row .chip');
+  let switchedAll = false;
+  for (const chip of typeChips) {
+    if ((await chip.text()).trim() === '全部') {
+      await chip.tap();
+      switchedAll = true;
+      break;
+    }
+  }
+  await sleep(600);
+  check('切回「全部」以继续后续基线', switchedAll);
+
   // ---------- 2. 头部 ----------
   const titleEl = await page.$('.ledger-head__title');
   const subEl = await page.$('.ledger-head__sub');
@@ -370,6 +388,14 @@ const domMonths = async (page) => {
       const fn = ledgerSrc.match(/const switchBySwipe = \(dir[\s\S]*?\n  \};/);
       return Boolean(fn) && /setTypeFilter/.test(fn[0]) && /setMonthFilter/.test(fn[0]);
     })(),
+  );
+  // 默认落到「支出」而不是「全部」；同时默认值不能算进 hasFilter，
+  // 否则新用户首屏空态会显示「清除筛选条件」
+  check(
+    '默认二级筛选为支出',
+    /const DEFAULT_TYPE_FILTER: TxType \| 'all' = 'expense'/.test(ledgerSrc) &&
+      /useState<TxType \| 'all'>\(DEFAULT_TYPE_FILTER\)/.test(ledgerSrc) &&
+      /typeFilter !== DEFAULT_TYPE_FILTER/.test(ledgerSrc),
   );
 
   await mp.disconnect();
