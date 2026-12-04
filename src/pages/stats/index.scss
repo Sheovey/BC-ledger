@@ -85,8 +85,15 @@
   margin: 0 auto;
 }
 
-.donut-canvas {
+/* 圆环用 conic-gradient 拼色、radial-gradient 的 mask 挖空中心。
+   不用 Canvas 的原因见 DonutChart 顶部注释：切换收支时绘制要等下一帧，
+   排行已刷新、圆环还慢半拍。
+   background-color 是不支持 conic-gradient 时的兜底 —— 至少露出灰色底环，
+   不会整块消失。 */
+.donut-ring {
   display: block;
+  border-radius: 50%;
+  background-color: var(--surface-3);
 }
 
 .donut-center {

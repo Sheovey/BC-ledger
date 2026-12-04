@@ -75,6 +75,9 @@ const MONTH_FILTERS: Array<{ key: MonthFilter; label: string }> = [
  */
 const DEFAULT_TYPE_FILTER: TxType | 'all' = 'expense';
 
+/** 默认一级筛选：本月。与二级的「支出」一起构成进页面时的常态视图 */
+const DEFAULT_MONTH_FILTER: MonthFilter = 'current';
+
 /**
  * 左右滑动可切换的档位顺序。
  *
@@ -138,7 +141,7 @@ export default function LedgerPage() {
   const [bookId, setBookId] = useState(book?.id ?? '');
   const [keyword, setKeyword] = useState('');
   const [typeFilter, setTypeFilter] = useState<TxType | 'all'>(DEFAULT_TYPE_FILTER);
-  const [monthFilter, setMonthFilter] = useState<MonthFilter>('all');
+  const [monthFilter, setMonthFilter] = useState<MonthFilter>(DEFAULT_MONTH_FILTER);
   const [bookSheet, setBookSheet] = useState(false);
   /** 已确认的月份区间（`YYYY-MM`）；切到别的筛选再切回来能直接回填，不用重选 */
   const [customRange, setCustomRange] = useState<{ from: string; to: string } | null>(null);
@@ -230,41 +233,35 @@ export default function LedgerPage() {
   const swipeOrigin = useRef<SwipeOrigin | null>(null);
 
   /**
-   * 左右滑动：先在同一级内换档，走到尽头再翻到上一级。
+   * 左右滑动只切一级（全部 / 本月 / 上月），二级跟着联动。
    *
-   * 二级（全部→支出→收入→转账→余额）滑到底后继续左滑，才翻到「本月」，
-   * 同时二级归位到第一项 —— 像翻书，先把这一页的小节读完再翻页；
-   * 右滑到头时翻回上一页，二级停在最后一项。
+   * 滑到「全部」——用户要看的是全集，所以二级也回到「全部」；
+   * 滑到某个月——最常见的诉求是「这个月花了多少」，二级回到「支出」。
+   * 二级自己不再参与滑动，要换类型逐项点即可（一共就 5 个，一屏放得下）。
    * 一级停在「区间」时不响应：那是用户自己选的一段日期，滑一下就没了太粗暴。
    */
   const switchBySwipe = (dir: 1 | -1) => {
-    const typeIndex = TYPE_FILTERS.findIndex((item) => item.key === typeFilter);
-    const nextTypeIndex = typeIndex + dir;
-    if (nextTypeIndex >= 0 && nextTypeIndex < TYPE_FILTERS.length) {
-      setTypeFilter(TYPE_FILTERS[nextTypeIndex].key);
-      return;
-    }
+    const index = SWIPE_MONTHS.indexOf(monthFilter);
+    if (index < 0) return;
+    const nextIndex = index + dir;
+    if (nextIndex < 0 || nextIndex >= SWIPE_MONTHS.length) return;
 
-    const monthIndex = SWIPE_MONTHS.indexOf(monthFilter);
-    if (monthIndex < 0) return;
-    const nextMonthIndex = monthIndex + dir;
-    if (nextMonthIndex < 0 || nextMonthIndex >= SWIPE_MONTHS.length) return;
-
-    setMonthFilter(SWIPE_MONTHS[nextMonthIndex]);
-    setTypeFilter(dir > 0 ? TYPE_FILTERS[0].key : TYPE_FILTERS[TYPE_FILTERS.length - 1].key);
+    const nextMonth = SWIPE_MONTHS[nextIndex];
+    setMonthFilter(nextMonth);
+    setTypeFilter(nextMonth === 'all' ? 'all' : DEFAULT_TYPE_FILTER);
   };
 
   /**
    * 是否处于「用户主动筛过」的状态。
    *
-   * 「全部」和默认值（支出）都算没筛：前者是用户主动要看的全集，后者是
-   * 进页面时的常态。只有偏离这两者才算筛过 —— 否则新用户首屏空态就会
+   * 「全部」和各自的默认值（本月 / 支出）都算没筛：前者是用户主动要看的全集，
+   * 后者是进页面时的常态。只有偏离这两者才算筛过 —— 否则新用户首屏空态就会
    * 显示「清除筛选条件」，等于还没筛就让人清。
    */
   const hasFilter =
     Boolean(keyword) ||
     (typeFilter !== 'all' && typeFilter !== DEFAULT_TYPE_FILTER) ||
-    monthFilter !== 'all';
+    (monthFilter !== 'all' && monthFilter !== DEFAULT_MONTH_FILTER);
 
   useReachBottom(() => {
     if (hasMore) page.loadMore();

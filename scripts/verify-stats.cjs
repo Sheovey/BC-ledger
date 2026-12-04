@@ -10,7 +10,7 @@
  * 1. 底栏点「图表」能进统计页，标题与副标题正确
  * 2. 分类/账户/项目/商家四个维度能切换且重算
  * 3. 支出/收入分段、日/周/月/年区间、前后翻页都能改变 label
- * 4. 环形图 canvas 渲染出来，中心金额等于该区间支出合计
+ * 4. 环形图渲染出来，中心金额等于该区间支出合计
  * 5. 排行列表行数与分组数一致，点击行能高亮
  * 6. 饼图/条形图切换生效
  * 7. 近 6 个月趋势有 6 根柱子
@@ -134,8 +134,8 @@ const count = async (page, selector) => (await page.$$(selector)).length;
   check('副标题含账本名', sub.includes(seed.bookName), sub);
 
   // ---------- 2. 环形图 ----------
-  const canvas = await page.$('.donut-canvas');
-  check('环形图 canvas 渲染出来', Boolean(canvas));
+  const canvas = await page.$('.donut-ring');
+  check('环形图渲染出来', Boolean(canvas));
   const centerValue = await page.$('.donut-center__value');
   const shownTotal = centerValue ? (await centerValue.text()).replace(/\s/g, '') : '';
   const expectTotal = `${seed.totalFen / 100 >= 1000 ? '' : ''}${(seed.totalFen / 100).toFixed(2)}`;
@@ -318,12 +318,12 @@ const count = async (page, selector) => (await page.$$(selector)).length;
     await toggle.tap();
     await sleep(900);
     const bars = await count(page, '.bar-item');
-    const donut = await page.$('.donut-canvas');
+    const donut = await page.$('.donut-ring');
     check('切到条形图', bars === 4 && !donut, `bar ${bars} 个，donut ${donut ? '仍在' : '已隐藏'}`);
 
     await toggle.tap();
     await sleep(900);
-    const donutBack = await page.$('.donut-canvas');
+    const donutBack = await page.$('.donut-ring');
     check('切回环形图', Boolean(donutBack));
   }
 

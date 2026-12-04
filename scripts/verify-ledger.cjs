@@ -142,23 +142,39 @@ const domMonths = async (page) => {
   page = await waitForPage(mp, 'pages/ledger/index');
   check('进入流水页', page.path.includes('pages/ledger/index'), page.path);
 
-  // 1.1.9 起默认落在「支出」。先确认这一点，再切回「全部」——
+  // 1.1.9 起默认是「本月 + 支出」。先确认默认，再切到「全部 + 全部」——
   // 后面的基线（4 笔记录、4 行、合计收入）都是按「全部」写的
+  const activeMonth = await page.$('.ledger-month-seg .segmented__item--active');
+  const activeMonthText = activeMonth ? (await activeMonth.text()).trim() : '';
+  check('默认一级筛选为「本月」', activeMonthText === '本月', activeMonthText || '未找到选中项');
+
   const activeChip = await page.$('.ledger-chip-row .chip--active');
   const activeChipText = activeChip ? (await activeChip.text()).trim() : '';
   check('默认二级筛选为「支出」', activeChipText === '支出', activeChipText || '未找到选中项');
 
+  // 手动点击不会联动（联动只发生在滑动时），所以两排各点一次「全部」
+  const monthItems = await page.$$('.ledger-month-seg .segmented__item');
+  let switchedMonth = false;
+  for (const item of monthItems) {
+    if ((await item.text()).trim() === '全部') {
+      await item.tap();
+      switchedMonth = true;
+      break;
+    }
+  }
+  await sleep(500);
+
   const typeChips = await page.$$('.ledger-chip-row .chip');
-  let switchedAll = false;
+  let switchedType = false;
   for (const chip of typeChips) {
     if ((await chip.text()).trim() === '全部') {
       await chip.tap();
-      switchedAll = true;
+      switchedType = true;
       break;
     }
   }
   await sleep(600);
-  check('切回「全部」以继续后续基线', switchedAll);
+  check('切回「全部」以继续后续基线', switchedMonth && switchedType);
 
   // ---------- 2. 头部 ----------
   const titleEl = await page.$('.ledger-head__title');
@@ -383,10 +399,16 @@ const domMonths = async (page) => {
     /SWIPE_MONTHS: MonthFilter\[\] = \['all', 'current', 'prev'\]/.test(ledgerSrc),
   );
   check(
-    '滑动先切二级、到尽头才翻一级',
+    '滑动只切一级，二级随之联动',
     (() => {
       const fn = ledgerSrc.match(/const switchBySwipe = \(dir[\s\S]*?\n  \};/);
-      return Boolean(fn) && /setTypeFilter/.test(fn[0]) && /setMonthFilter/.test(fn[0]);
+      return (
+        Boolean(fn) &&
+        /setMonthFilter/.test(fn[0]) &&
+        /setTypeFilter/.test(fn[0]) &&
+        // 不再按二级索引逐项切换
+        !/TYPE_FILTERS\.(findIndex|indexOf)/.test(fn[0])
+      );
     })(),
   );
   // 默认落到「支出」而不是「全部」；同时默认值不能算进 hasFilter，
