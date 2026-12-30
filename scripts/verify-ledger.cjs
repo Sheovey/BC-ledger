@@ -102,7 +102,10 @@ const domMonths = async (page) => {
 
     const today = new Date();
     const yesterday = new Date(today.getTime() - 86400000);
-    const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate());
+    // 固定取上月 15 日。不能用 today.getDate()：31 号在新月里不存在，
+    // new Date(2026, 10, 31) 会溢出成 12 月 1 日 —— 12-31 那天跑本套件时
+    // 「上月打车」会落到本月，时间轴少一个分组、「上月」筛出 0 行。
+    const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 15);
 
     const base = {
       bookId: book.id,

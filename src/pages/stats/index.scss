@@ -18,8 +18,10 @@
   min-width: 0;
 }
 
+/* 顶部两行：区间文字挪去圆环两侧的箭头标注后，这里只剩账本名，
+   于是标题和副标题都能放大一档（老板 2026-12-30 要求） */
 .stats-head__title {
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.4px;
   color: var(--text);
@@ -27,7 +29,7 @@
 }
 
 .stats-head__sub {
-  font-size: 13px;
+  font-size: 14.5px;
   color: var(--text-3);
   /* 账本名 + 区间可能很长，必须截断，否则会把右侧按钮挤出去 */
   overflow: hidden;
@@ -53,33 +55,95 @@
   margin-top: 10px;
 }
 
-/* ---------- 区间选择 ---------- */
-.stats-range__mid {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  /* 与 .stats-range__label 的 min-width 配合，夹在两个箭头中间不抖动 */
-  min-width: 158px;
-}
-
-.stats-range__tabs {
+/* ---------- 区间粒度 ---------- */
+/* 原来和「‹ label ›」挤在同一行，箭头挪到圆环两侧后这里单独一行居中 */
+.stats-tabs {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: 4px;
+  padding: 0 16px;
+  margin-top: 12px;
+  flex: none;
 }
 
 /* 日/周/月/年 四个小 chip：Web 版用内联 style 写死高度与字号 */
 .chip--sm {
-  height: 24px;
-  padding: 0 9px;
-  font-size: 12.5px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 13px;
   margin: 0 1px;
 }
 
-/* ---------- 环形图（canvas 版） ---------- */
-/* canvas 画不出 CSS 字体的层次，中心金额用绝对定位的 View 叠上去：
-   relative 容器 + absolute 居中，宽高由内联 style 与 canvas 保持一致。 */
+/* ---------- 圆环舞台：两侧翻页箭头 ---------- */
+/* 箭头从顶部一行挪到圆环左右两边，绝对定位贴着内容区边缘。
+   圆环 232px 居中，375 屏两侧各留 ~71px，44px 宽的箭头不碰它；
+   320 屏两侧各 44px，刚好贴边。 */
+.donut-stage {
+  position: relative;
+  padding: 12px 16px 0;
+  flex: none;
+}
+
+.donut-stage__core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 条形图模式给两侧箭头让位，否则箭头会压在左侧分类名上 */
+.donut-stage__core--bar {
+  padding: 0 28px;
+}
+
+/* stage 已有 16px 内边距，这里再收掉 bar-list 自带的横向 16px，避免叠成 32px */
+.donut-stage__core--bar .bar-list {
+  padding: 6px 0;
+}
+
+/* 空态卡片同样要缩进，给两侧箭头让出位置 */
+.donut-stage__empty {
+  align-self: stretch;
+  margin: 0 28px;
+}
+
+.donut-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 0;
+  border-radius: 12px;
+  color: var(--text-2);
+}
+
+.donut-nav--prev {
+  left: 0;
+}
+
+.donut-nav--next {
+  right: 0;
+}
+
+.donut-nav--hover {
+  background: var(--surface-2);
+  color: var(--accent-deep);
+}
+
+/* 标注：点它跳去的那一段（「11月」「2025年」） */
+.donut-nav__label {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--text-3);
+  /* 「2025年」这种 4 位年份 + 年 在 44px 里刚好放得下，别让它折行 */
+  white-space: nowrap;
+}
+
+/* ---------- 环形图 ---------- */
+/* 容器给中心文字做绝对定位基准 */
 .donut-canvas-wrap {
   position: relative;
   margin: 0 auto;
@@ -181,12 +245,31 @@
   font-weight: 400;
 }
 
-/* ---------- 空状态卡片 ---------- */
-.stats-empty-card {
-  margin: 14px 16px;
-}
+/* 空状态卡片已并入 .donut-stage__empty（夹在两侧箭头之间） */
 
 /* ---------- 趋势图 ---------- */
+/* 柱子可点选月份：选中那根保持原样，其余压暗；再点同一根取消，回到同等亮度 */
+.month-bar {
+  transition: opacity 0.16s ease;
+}
+
+.month-bar--hover {
+  opacity: 0.86;
+}
+
+.month-bar--dimmed {
+  opacity: 0.36;
+}
+
+.month-bar--dimmed.month-bar--hover {
+  opacity: 0.6;
+}
+
+.month-bar--picked .month-bar__label {
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
 /* 图例：「■ 支出  ■ 收入」，Web 版靠内联 span 加两个空格排版 */
 .stats-legend {
   display: flex;

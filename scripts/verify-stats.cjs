@@ -9,11 +9,11 @@
  * 验收点：
  * 1. 底栏点「图表」能进统计页，标题与副标题正确
  * 2. 分类/账户/项目/商家四个维度能切换且重算
- * 3. 支出/收入分段、日/周/月/年区间、前后翻页都能改变 label
+ * 3. 支出/收入分段、日/周/月/年区间、两侧箭头翻页都能改变标签
  * 4. 环形图渲染出来，中心金额等于该区间支出合计
- * 5. 排行列表行数与分组数一致，点击行能高亮
+ * 5. 默认圆环全亮 + 列表全收起；点圆环或列表任一方都同步高亮并展开
  * 6. 饼图/条形图切换生效
- * 7. 近 6 个月趋势有 6 根柱子
+ * 7. 近 6 个月趋势有 6 根柱子，可点选月份并高亮；再点取消
  */
 const automator = require('miniprogram-automator');
 const { goTab } = require('./lib/nav.cjs');
@@ -159,7 +159,7 @@ const count = async (page, selector) => (await page.$$(selector)).length;
   const rankGroups = await count(page, '.rank-group');
   check('排行分组也是 4 个', rankGroups === 4, `${rankGroups} 个`);
 
-  // ---------- 3. 明细面板：默认展开第一组前 10 条 ----------
+  // ---------- 3. 默认态：圆环全亮 + 列表全收起（1.2.0 起） ----------
   const scrollTo = async (top) => {
     await mp.evaluate((value) => {
       try {
@@ -173,7 +173,7 @@ const count = async (page, selector) => (await page.$$(selector)).length;
 
   /**
    * 点第 index 个排行行。
-   * 默认展开 10 条明细后，第二行会被推到视口外，而 automator 的 tap() 不会自动滚动，
+   * 展开明细后后面的行会被推到视口外，而 automator 的 tap() 不会自动滚动，
    * 直接点会落空 —— 所以先回到顶部，再按需滚到目标行。
    */
   const tapRankRow = async (index) => {
@@ -188,11 +188,26 @@ const count = async (page, selector) => (await page.$$(selector)).length;
     return true;
   };
 
+  const textOf = async (selector) => {
+    const el = await page.$(selector);
+    return el ? (await el.text()).trim() : '';
+  };
+
   let detailPanels = await count(page, '.rank-detail');
-  check('默认展开一个明细面板', detailPanels === 1, `${detailPanels} 个`);
+  check('默认不展开任何明细面板', detailPanels === 0, `${detailPanels} 个`);
+  check('默认没有展开态排行行', (await count(page, '.rank-row--open')) === 0);
+
+  // ---------- 3b. 点列表行 → 圆环同步高亮该分类并展开 ----------
+  await tapRankRow(0);
+  detailPanels = await count(page, '.rank-detail');
+  check('点排行行展开明细面板', detailPanels === 1, `${detailPanels} 个`);
+  check('点排行行后圆环同步高亮该分类', (await count(page, '.rank-row--open')) === 1);
 
   let detailRows = await count(page, '.rank-detail .tx-row');
-  check('默认展开前 10 条', detailRows === 10, `${detailRows} 条`);
+  check('展开前 10 条', detailRows === 10, `${detailRows} 条`);
+
+  const labelAfterOpen = await textOf('.donut-center__label');
+  check('圆环中心跟着切到该分类', labelAfterOpen.includes('%'), labelAfterOpen);
 
   const moreBtn = await page.$('.rank-detail__more');
   check('有「展开更多」按钮', Boolean(moreBtn));
@@ -222,10 +237,8 @@ const count = async (page, selector) => (await page.$$(selector)).length;
   check('点击排行第二行', tappedSecond);
   const openRows = await page.$$('.rank-row--open');
   check('点击排行行后展开态切换过去', openRows.length === 1, `${openRows.length} 个展开态`);
-  // 1.1.9：分类名与占比都进了圆环中心，下方不再有说明块。
-  // 点分组与点圆环共用 activeKey，所以中心会跟着变。
-  const centerLabelAfter = await page.$('.donut-center__label');
-  const labelAfter = centerLabelAfter ? (await centerLabelAfter.text()).trim() : '';
+  // 圆环中心跟着选中项走：第二行被点 → 中心换成第二组的分类名 + 占比
+  const labelAfter = await textOf('.donut-center__label');
   check('选中后中心第二行是「分类名 · 占比」', labelAfter.includes('%'), labelAfter);
   check('圆环下方不再有说明块', !(await page.$('.donut-caption')));
 
@@ -242,23 +255,14 @@ const count = async (page, selector) => (await page.$$(selector)).length;
   detailRows = await count(page, '.rank-detail .tx-row');
   check('切回第一组时明细重新从 10 条开始', detailRows === 10, `${detailRows} 条`);
 
+  // 再点已展开的那一行 = 取消：列表收起 + 圆环回到全亮（1.2.0 起两者同进同退）
   await tapRankRow(0);
   detailPanels = await count(page, '.rank-detail');
   const openAfterCollapse = await count(page, '.rank-row--open');
   check('再点同一行可折叠明细', detailPanels === 0, `${detailPanels} 个`);
-  // 折叠后排行行不能再留底色 —— 原来这里断言「仍保持唯一高亮 === 1」，
-  // 那是把缺陷当成了正确行为：一行孤零零的灰底夹在白卡里，读起来像「禁用」。
   check('折叠后排行行不再有展开态底色', openAfterCollapse === 0, `${openAfterCollapse} 个`);
-  const centerAfterCollapse = await page.$('.donut-center__label');
-  const collapseText = centerAfterCollapse ? (await centerAfterCollapse.text()).trim() : '';
-  // 收起明细 ≠ 不再看这个分类：中心仍标着该分类（含占比）
-  check('折叠后中心仍标着该分类', collapseText.includes('%'), collapseText || '空白');
-
-  // 展开回来，让后续维度切换的页面状态与「默认」一致
-  await tapRankRow(0);
-  await sleep(500);
-  const openAfterExpand = await count(page, '.rank-row--open');
-  check('再点回来后展开态恢复为 1', openAfterExpand === 1, `${openAfterExpand} 个`);
+  const collapseText = await textOf('.donut-center__label');
+  check('折叠后圆环回全亮（中心回到总支出）', collapseText === '总支出', collapseText || '空白');
   await scrollTo(0);
 
   // ---------- 4. 维度切换 ----------
@@ -270,45 +274,49 @@ const count = async (page, selector) => (await page.$$(selector)).length;
   }
 
   // ---------- 5. 支出/收入分段 ----------
+  const subOf = async () => {
+    const el = await page.$('.stats-head__sub');
+    return el ? (await el.text()).trim() : '';
+  };
+
   const tappedIncome = await tapText(page, '.segmented__item', '收入');
   await sleep(800);
-  const incomeEmpty = await page.$('.stats-empty-card');
+  const incomeEmpty = await page.$('.donut-stage__empty');
   check('切到收入（无数据）显示空状态', tappedIncome && Boolean(incomeEmpty));
   await tapText(page, '.segmented__item', '支出');
   await sleep(800);
   rankRows = await count(page, '.rank-row');
   check('切回支出恢复排行', rankRows === 4, `${rankRows} 行`);
 
-  // ---------- 6. 区间切换 ----------
-  const labelEl = await page.$('.stats-range__label');
-  const labelMonth = labelEl ? (await labelEl.text()).trim() : '';
+  // ---------- 6. 区间切换（区间文字已挪进副标题） ----------
+  const subMonth = await subOf();
   const tappedYear = await tapText(page, '.chip--sm', '年');
   await sleep(800);
-  const yearLabelEl = await page.$('.stats-range__label');
-  const labelYear = yearLabelEl ? (await yearLabelEl.text()).trim() : '';
-  check('切到「年」区间 label 变化', tappedYear && labelYear !== labelMonth, `${labelMonth} → ${labelYear}`);
-  check('年度 label 含「年」', labelYear.includes('年'), labelYear);
+  const subYear = await subOf();
+  check('切到「年」区间副标题变化', tappedYear && subYear !== subMonth, `${subMonth} → ${subYear}`);
+  check('年度副标题含「年」', subYear.includes('年'), subYear);
 
   await tapText(page, '.chip--sm', '月');
   await sleep(800);
-  const backLabelEl = await page.$('.stats-range__label');
-  const backLabel = backLabelEl ? (await backLabelEl.text()).trim() : '';
-  check('切回「月」区间', backLabel === labelMonth, backLabel);
+  const subBack = await subOf();
+  check('切回「月」区间', subBack === subMonth, subBack);
 
-  // ---------- 7. 前后翻页 ----------
-  const arrows = await page.$$('.stats-range__arrow');
-  check('区间有左右两个箭头', arrows.length === 2, `${arrows.length} 个`);
+  // ---------- 7. 圆环两侧箭头翻页 ----------
+  const arrows = await page.$$('.donut-nav');
+  check('圆环两侧有左右两个箭头', arrows.length === 2, `${arrows.length} 个`);
   if (arrows.length === 2) {
-    await arrows[0].tap();
+    const prevArrow = await page.$('.donut-nav--prev');
+    await prevArrow.tap();
     await sleep(800);
-    const prevLabelEl = await page.$('.stats-range__label');
-    const prevLabel = prevLabelEl ? (await prevLabelEl.text()).trim() : '';
-    check('点上一个周期 label 变化', prevLabel !== labelMonth, `${labelMonth} → ${prevLabel}`);
-    await arrows[1].tap();
+    const subPrev = await subOf();
+    check('点上一个周期副标题变化', subPrev !== subMonth, `${subMonth} → ${subPrev}`);
+    // 高亮跟随当前区间：翻到上月，趋势图对应柱被点亮
+    check('翻页后趋势图高亮该月', (await count(page, '.month-bar--picked')) === 1);
+    const nextArrow = await page.$('.donut-nav--next');
+    await nextArrow.tap();
     await sleep(800);
-    const nextLabelEl = await page.$('.stats-range__label');
-    const nextLabel = nextLabelEl ? (await nextLabelEl.text()).trim() : '';
-    check('点下一个周期回到本月', nextLabel === labelMonth, nextLabel);
+    const subNext = await subOf();
+    check('点下一个周期回到本月', subNext === subMonth, subNext);
   }
 
   // ---------- 8. 饼图/条形图切换 ----------
@@ -327,11 +335,51 @@ const count = async (page, selector) => (await page.$$(selector)).length;
     check('切回环形图', Boolean(donutBack));
   }
 
-  // ---------- 9. 近 6 个月趋势 ----------
+  // ---------- 9. 近 6 个月趋势：点选月份 ----------
+  // 先点回「月」—— 回到默认态（当月 + 所有柱子同等亮度）
+  await tapText(page, '.chip--sm', '月');
+  await sleep(800);
+
   const barsCount = await count(page, '.month-bar');
   check('趋势图有 6 根柱子', barsCount === 6, `${barsCount} 根`);
+  check('默认没有柱子被高亮', (await count(page, '.month-bar--picked')) === 0);
+  check('默认没有柱子被压暗', (await count(page, '.month-bar--dimmed')) === 0);
+
+  await scrollTo(9999);
+  const barLabels = [];
+  for (const el of await page.$$('.month-bar__label')) barLabels.push((await el.text()).trim());
+  const targetIdx = 3;
+  const targetLabel = barLabels[targetIdx] || '';
+
+  const bars = await page.$$('.month-bar');
+  if (bars[targetIdx]) {
+    await bars[targetIdx].tap();
+    await sleep(900);
+    check('点趋势柱子后高亮该月', (await count(page, '.month-bar--picked')) === 1);
+    check('其余月份被压暗', (await count(page, '.month-bar--dimmed')) === 5);
+    const subPicked = await subOf();
+    check(
+      '点趋势柱子后上方数据切到该月',
+      subPicked !== subMonth && subPicked.includes(targetLabel),
+      `${subPicked} / 目标 ${targetLabel}`,
+    );
+
+    // 再点同一根 = 取消：回全部同等亮度 + 上方回当月
+    const pickedBar = await page.$('.month-bar--picked');
+    if (pickedBar) {
+      await pickedBar.tap();
+      await sleep(900);
+      check(
+        '再点同一根取消高亮',
+        (await count(page, '.month-bar--picked')) === 0 &&
+          (await count(page, '.month-bar--dimmed')) === 0,
+      );
+      check('取消后上方回到当月', (await subOf()) === subMonth, await subOf());
+    }
+  }
 
   // ---------- 截图 ----------
+  await scrollTo(0);
   try {
     const shot = path.join(outDir, 'stats-page.png');
     await mp.screenshot({ path: shot });
@@ -351,16 +399,11 @@ const count = async (page, selector) => (await page.$$(selector)).length;
     '图表页绑定了横向滑动',
     /onTouchStart=\{[^}]*swipeStart\(/.test(statsSrc) && /onTouchEnd=\{[^}]*swipeEnd\(/.test(statsSrc),
   );
+  check('滑动改为翻时间区间（调用 move）', /if \(dir\) move\(dir\)/.test(statsSrc));
+  check('滑动不再切收支（已无 SWIPE_FLOWS）', !/SWIPE_FLOWS/.test(statsSrc));
   check(
-    '滑动顺序为支出在前、收入在后',
-    /SWIPE_FLOWS[\s\S]{0,60}\['expense', 'income'\]/.test(statsSrc),
-  );
-  check(
-    '滑动只在收支两档之间切换，不跨到日/周/月/年',
-    (() => {
-      const fn = statsSrc.match(/const switchBySwipe = \(dir[\s\S]*?\n  \};/);
-      return Boolean(fn) && /setFlow/.test(fn[0]) && !/changeRangeKind/.test(fn[0]);
-    })(),
+    '趋势图柱子可点选月份',
+    /onClick=\{\(\) => pickMonth\(item\.month\)\}/.test(statsSrc),
   );
 
   await mp.disconnect();

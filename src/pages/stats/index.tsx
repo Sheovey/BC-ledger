@@ -45,15 +45,33 @@ const DIMENSIONS: Array<{ key: StatDimension; label: string }> = [
   { key: 'merchant', label: '商家' },
 ];
 
-/** 左右滑动可切换的收支口径。支出在前，与页面上分段控件的排布一致 */
-const SWIPE_FLOWS: Array<'expense' | 'income'> = ['expense', 'income'];
-
 const RANGE_TABS: Array<{ key: RangeKind; label: string }> = [
   { key: 'day', label: '日' },
   { key: 'week', label: '周' },
   { key: 'month', label: '月' },
   { key: 'year', label: '年' },
 ];
+
+/**
+ * 圆环两侧箭头下的标注：显示「点它会跳到哪一段」的短标签。
+ *
+ * 刻意不用 range.label（「12月1日 - 12月31日」太长，44px 的箭头位放不下），
+ * 而且标注的目标本身就是用户下一步要去的地方 —— 让人先看到结果再点。
+ */
+function shortRange(range: DateRange): string {
+  const [, month, day] = range.start.split('-');
+  switch (range.kind) {
+    case 'day':
+    case 'week':
+      return `${Number(month)}/${Number(day)}`;
+    case 'month':
+      return `${Number(month)}月`;
+    case 'year':
+      return `${range.start.slice(0, 4)}年`;
+    default:
+      return range.label;
+  }
+}
 
 export default function StatsPage() {
   const data = useStore((s) => s.data);
@@ -76,10 +94,22 @@ export default function StatsPage() {
   const [range, setRange] = useState<DateRange>(() =>
     resolveRange('month', todayStr(), data.settings.monthStartDay),
   );
+  /**
+   * 当前选中的分组。
+   *
+   * 1.1.9 之前这里还有独立的 detailOpen，结果「列表展开」和「圆环高亮」能各走各的
+   * （点列表展开、圆环却没反应）。既然圆环与列表是同一个选中的两面，就只留这一个
+   * 状态：非空 = 该组高亮且明细展开，null = 圆环全亮、列表全收起。
+   */
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [view, setView] = useState<'pie' | 'bar'>('pie');
-  /** 明细面板是否展开。再点一次已选中的行可以折叠，避免页面被撑得太长 */
-  const [detailOpen, setDetailOpen] = useState(true);
+  /**
+   * 趋势图上选中的月份（`YYYY-MM`），null = 六根柱子同等亮度。
+   *
+   * 「默认当月」不预选：默认态是概览，没有任何一根该被突出（老板 2026-12-30）。
+   * 翻页（箭头/滑动）时高亮跟随当前区间；只有「月」粒度且在近 6 个月内才有对应柱子。
+   */
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
 
   const { items, total, totals, series, flowTxs } = useMemo(() => {
     // 先排序：明细面板要按时间倒序展示，groupByDimension 本身不关心顺序
@@ -97,69 +127,90 @@ export default function StatsPage() {
     };
   }, [data, book, range, flow, dimension]);
 
-  const active = items.find((item) => item.key === activeKey) ?? items[0];
+  /**
+   * 只有真正选中时才有值。原来这里回落到 items[0]，结果是「默认选中第一项」这个
+   * 语义泄漏到圆环与列表上：圆环一开始就像被点过，列表第一行也默认展开。
+   */
+  const active = activeKey ? (items.find((item) => item.key === activeKey) ?? null) : null;
 
   /** 选中分组下的全部流水。`__rest__` 靠 restKeys 才能筛出来 */
   const detailTxs = useMemo(
-    () =>
-      active && detailOpen
-        ? txsOfGroup(flowTxs, dimension, data, active.key, active.restKeys)
-        : [],
-    [flowTxs, dimension, data, active, detailOpen],
+    () => (active ? txsOfGroup(flowTxs, dimension, data, active.key, active.restKeys) : []),
+    [flowTxs, dimension, data, active],
   );
 
   const detail = useProgressiveList(
     detailTxs.length,
     10,
-    `${active?.key ?? ''}|${range.start}|${range.end}|${dimension}|${flow}|${detailOpen ? 1 : 0}`,
+    `${active?.key ?? ''}|${range.start}|${range.end}|${dimension}|${flow}`,
   );
 
-  /** 点分组：换分组就自动展开；点的还是当前分组，则折叠/展开面板 */
-  const selectItem = (key: string) => {
-    if (key === active?.key) {
-      setDetailOpen((open) => !open);
-      return;
-    }
-    setActiveKey(key);
-    setDetailOpen(true);
+  /**
+   * 圆环某段与排行某行共用这一个入口 —— 它们代表同一个选中：
+   * 点新的一项 = 高亮该段并展开它的明细；再点已选中的那一项 = 取消，
+   * 圆环回到全亮、列表全部收起。
+   */
+  const toggleItem = (key: string) => {
+    setActiveKey((prev) => (prev === key ? null : key));
   };
 
-  /**
-   * 换视角（维度 / 收支 / 区间 / 翻页）时复位选中。
-   * 必须连 detailOpen 一起复位：只清 activeKey 的话 active 会回落到 items[0]，
-   * 于是第一行顶着「展开中」的样式却没有明细面板 —— 又是一种高亮与内容脱节的错位。
-   */
+  /** 换视角（维度 / 收支 / 区间 / 翻页）时复位到「圆环全亮 + 列表全收起」 */
   const resetSelection = () => {
     setActiveKey(null);
-    setDetailOpen(true);
   };
+
   const currency = data.settings.currency;
   const maxAmount = items.reduce((acc, item) => Math.max(acc, item.amount), 0);
   const maxMonth = series.reduce((acc, item) => Math.max(acc, item.income, item.expense), 0);
 
+  /**
+   * 某个区间对应趋势图的哪根柱子。
+   * 只有「月」粒度、且落在近 6 个月里才有对应 —— 「年」或翻出范围就回全亮。
+   */
+  const seriesMonthOf = (target: DateRange): string | null => {
+    if (target.kind !== 'month') return null;
+    const hit = series.find(
+      (point) =>
+        resolveRange('month', `${point.month}-01`, data.settings.monthStartDay).start === target.start,
+    );
+    return hit ? hit.month : null;
+  };
+
   const changeRangeKind = (kind: RangeKind) => {
     setRangeKind(kind);
     setRange(resolveRange(kind, todayStr(), data.settings.monthStartDay));
+    // 切回「月」= 回到当月，属于默认态：趋势图恢复全亮，不预选当月
+    setPickedMonth(null);
     resetSelection();
   };
 
   /**
-   * 左右滑动只在「支出 / 收入」之间切换，到头即止，不翻到日/周/月/年。
-   *
-   * 「日/周/月/年」是看多长的一段，「支出/收入」是看哪一类，两者不是同一维度
-   * 上的相邻档位 —— 滑一下就跨过去会让人以为滑动越界了。
-   * 老板 2026-12-03 明确要求限定在收支两档。
+   * 左右滑动翻时间区间（与圆环两侧箭头等价），按当前粒度翻：
+   * 月视图翻月、周视图翻周。收支切换改为点击分段控件，不再响应滑动。
    */
-  const switchBySwipe = (dir: 1 | -1) => {
-    const flowIndex = SWIPE_FLOWS.indexOf(flow);
-    const nextFlowIndex = flowIndex + dir;
-    if (nextFlowIndex >= 0 && nextFlowIndex < SWIPE_FLOWS.length) {
-      setFlow(SWIPE_FLOWS[nextFlowIndex]);
-    }
+  const move = (direction: -1 | 1) => {
+    const next = shiftRange(range, direction, data.settings.monthStartDay);
+    setRange(next);
+    // 高亮跟随当前区间：翻到某个月就标出那根柱，翻出 6 个月范围就回到全亮
+    setPickedMonth(seriesMonthOf(next));
+    resetSelection();
   };
 
-  const move = (direction: -1 | 1) => {
-    setRange((prev) => shiftRange(prev, direction, data.settings.monthStartDay));
+  /**
+   * 点趋势图某根柱子：整页数据切到那个月并高亮它。
+   * 再点同一根 = 取消：回到「全部月份同等亮度 + 上方显示当月」。
+   */
+  const pickMonth = (month: string) => {
+    if (pickedMonth === month) {
+      setPickedMonth(null);
+      setRangeKind('month');
+      setRange(resolveRange('month', todayStr(), data.settings.monthStartDay));
+      resetSelection();
+      return;
+    }
+    setPickedMonth(month);
+    setRangeKind('month');
+    setRange(resolveRange('month', `${month}-01`, data.settings.monthStartDay));
     resetSelection();
   };
 
@@ -172,6 +223,9 @@ export default function StatsPage() {
   }
 
   const dimensionLabel = DIMENSIONS.find((d) => d.key === dimension)?.label ?? '分类';
+  // 两侧箭头下的标注：各看向前 / 向后的那一段，让人点之前就知道会跳到哪
+  const prevShort = shortRange(shiftRange(range, -1, data.settings.monthStartDay));
+  const nextShort = shortRange(shiftRange(range, 1, data.settings.monthStartDay));
 
   return (
     <View
@@ -182,7 +236,8 @@ export default function StatsPage() {
       onTouchEnd={(event) => {
         const dir = swipeEnd(event, swipeOrigin.current);
         swipeOrigin.current = null;
-        if (dir) switchBySwipe(dir);
+        // 左右滑动 = 翻时间区间（与两侧箭头等价）；收支切换改由点击分段控件
+        if (dir) move(dir);
       }}
     >
       <View style={{ height: `${nav.statusBar}px` }} />
@@ -236,155 +291,153 @@ export default function StatsPage() {
         </View>
       </View>
 
-      <View className='stats-range'>
-        <View className='stats-range__arrow' onClick={() => move(-1)}>
-          <Icon name='back' size={16} />
-        </View>
-        <View className='stats-range__mid'>
-          <View className='stats-range__label'>{range.label}</View>
-          <View className='stats-range__tabs'>
-            {RANGE_TABS.map((tab) => (
-              <View
-                className={`chip chip--sm ${rangeKind === tab.key ? 'chip--active' : ''}`}
-                key={tab.key}
-                onClick={() => changeRangeKind(tab.key)}
-              >
-                {tab.label}
-              </View>
-            ))}
+      {/* 只留粒度切换；左右箭头已移到圆环两侧（见 .donut-stage），
+          顶部那行不再放「区间文字」，所以 .stats-head 的文字能放大了 */}
+      <View className='stats-tabs'>
+        {RANGE_TABS.map((tab) => (
+          <View
+            className={`chip chip--sm ${rangeKind === tab.key ? 'chip--active' : ''}`}
+            key={tab.key}
+            onClick={() => changeRangeKind(tab.key)}
+          >
+            {tab.label}
           </View>
-        </View>
-        <View className='stats-range__arrow' onClick={() => move(1)}>
-          <Icon name='forward' size={16} />
-        </View>
+        ))}
       </View>
 
-      {total > 0 ? (
-        <View>
-          {view === 'pie' ? (
-            <View className='donut-wrap'>
+      {/* 翻页箭头贴在圆环两侧，标注「点它会去哪一段」。
+          圆环为空态时箭头也必须在 —— 翻页是找数据的手段，不能跟着数据一起消失 */}
+      <View className='donut-stage'>
+        <View
+          className='donut-nav donut-nav--prev'
+          hoverClass='donut-nav--hover'
+          onClick={() => move(-1)}
+        >
+          <Icon name='back' size={16} />
+          <Text className='donut-nav__label'>{prevShort}</Text>
+        </View>
+
+        <View className={`donut-stage__core ${view === 'bar' ? 'donut-stage__core--bar' : ''}`}>
+          {total > 0 ? (
+            view === 'pie' ? (
               <DonutChart
-                /* 必须传 activeKey 本身，不能写 active?.key ?? null：
-                   active 在未选中时会回落到 items[0]，等于把「默认选中第一项」
-                   泄漏给了圆环——那样永远没有「所有块都不高亮」的初始态，
-                   中心也会一进页面就显示第一项而看不到总额。 */
+                /* 传 activeKey 本身，不能写 active?.key ?? null：
+                   active 未选中时是 null，这里必须一致，否则圆环与列表会各自为政 */
                 activeKey={activeKey}
                 centerLabel={flow === 'expense' ? '总支出' : '总收入'}
                 currency={currency}
                 items={items}
-                onSelect={(key) => {
-                  // 点同一块 = 取消高亮、回到总额；点另一块 = 换分类。
-                  // 取消时连 detailOpen 一起收，否则会出现「圆环没有高亮、
-                  // 排行却还展开着」的错位（与 resetSelection 同一个道理）。
-                  if (key === activeKey) {
-                    setActiveKey(null);
-                    setDetailOpen(false);
-                    return;
-                  }
-                  setActiveKey(key);
-                  setDetailOpen(true);
-                }}
+                onSelect={toggleItem}
                 total={total}
               />
-              {/* 1.1.9 起分类名与占比都在圆环中心，下方不再放说明块：
-                  同一组数字上下各写一遍，只会让人怀疑它们是不是两个不同的值。 */}
-            </View>
-          ) : (
-            <View className='bar-list'>
-              {items.map((item) => (
-                <View className='bar-item' key={item.key}>
-                  <View className='bar-item__head'>
-                    <View className='bar-item__name'>
-                      <Text>{item.name}</Text>
-                      <Text className='bar-item__percent'>{formatPercent(item.percent, 1)}</Text>
+            ) : (
+              <View className='bar-list'>
+                {items.map((item) => (
+                  <View className='bar-item' key={item.key}>
+                    <View className='bar-item__head'>
+                      <View className='bar-item__name'>
+                        <Text>{item.name}</Text>
+                        <Text className='bar-item__percent'>{formatPercent(item.percent, 1)}</Text>
+                      </View>
+                      <Text className='bar-item__value num'>
+                        {currency}
+                        {formatMoney(item.amount, { digits: 2 })}
+                      </Text>
                     </View>
-                    <Text className='bar-item__value num'>
-                      {currency}
-                      {formatMoney(item.amount, { digits: 2 })}
-                    </Text>
+                    <View className='bar-track'>
+                      <View
+                        className='bar-fill'
+                        style={{
+                          background: item.color,
+                          width: `${maxAmount ? (item.amount / maxAmount) * 100 : 0}%`,
+                        }}
+                      />
+                    </View>
                   </View>
-                  <View className='bar-track'>
-                    <View
-                      className='bar-fill'
-                      style={{
-                        background: item.color,
-                        width: `${maxAmount ? (item.amount / maxAmount) * 100 : 0}%`,
-                      }}
-                    />
-                  </View>
-                </View>
-              ))}
+                ))}
+              </View>
+            )
+          ) : (
+            <View className='card donut-stage__empty'>
+              <EmptyState
+                description={`${range.label}没有${flow === 'expense' ? '支出' : '收入'}记录`}
+                icon='chart'
+                title='暂无统计数据'
+              />
             </View>
           )}
+        </View>
 
-          <View className='section'>
-            <View className='section__head'>
-              <Text className='section__title'>{dimensionLabel}排行</Text>
-              <Text className='section__hint'>
-                共 {currency}
-                {formatMoney(total, { digits: 2 })}
-              </Text>
-            </View>
-            <View className='card card--clip'>
-              {items.map((item, index) => (
-                <View className='rank-group' key={item.key}>
-                  <View
-                    className={`rank-row ${
-                      active?.key === item.key && detailOpen ? 'rank-row--open' : ''
-                    }`}
-                    hoverClass='rank-row--hover'
-                    onClick={() => selectItem(item.key)}
-                  >
-                    <Text className='rank-index num'>{index + 1}</Text>
-                    <View className='legend-dot' style={{ background: item.color }} />
-                    <View className='legend-name'>
-                      <Text>{item.name}</Text>
-                      <Text className='legend-name__count'>{item.count} 笔</Text>
-                    </View>
-                    <Text className='legend-percent'>{formatPercent(item.percent, 1)}</Text>
-                    <Text className='legend-amount num'>{formatMoney(item.amount, { digits: 2 })}</Text>
+        <View
+          className='donut-nav donut-nav--next'
+          hoverClass='donut-nav--hover'
+          onClick={() => move(1)}
+        >
+          <Icon name='forward' size={16} />
+          <Text className='donut-nav__label'>{nextShort}</Text>
+        </View>
+      </View>
+
+      {/* 圆环某段与排行某行共用 activeKey —— 点圆环高亮该段并展开其明细，
+          点列表行圆环同步切到对应段，再点一次取消。空数据时不渲染排行。 */}
+      {total > 0 ? (
+        <View className='section'>
+          <View className='section__head'>
+            <Text className='section__title'>{dimensionLabel}排行</Text>
+            <Text className='section__hint'>
+              共 {currency}
+              {formatMoney(total, { digits: 2 })}
+            </Text>
+          </View>
+          <View className='card card--clip'>
+            {items.map((item, index) => (
+              <View className='rank-group' key={item.key}>
+                <View
+                  className={`rank-row ${activeKey === item.key ? 'rank-row--open' : ''}`}
+                  hoverClass='rank-row--hover'
+                  onClick={() => toggleItem(item.key)}
+                >
+                  <Text className='rank-index num'>{index + 1}</Text>
+                  <View className='legend-dot' style={{ background: item.color }} />
+                  <View className='legend-name'>
+                    <Text>{item.name}</Text>
+                    <Text className='legend-name__count'>{item.count} 笔</Text>
                   </View>
-
-                  {/* 明细面板：类名刻意避开 .rank-row / .rank-row--open，
-                      否则排行行数断言与「展开态唯一」断言都会失准 */}
-                  {active?.key === item.key && detailOpen && detailTxs.length ? (
-                    <View className='rank-detail'>
-                      {detailTxs.slice(0, detail.count).map((tx) => (
-                        <TxRow
-                          data={data}
-                          key={tx.id}
-                          onClick={() => navigate({ name: 'record', txId: tx.id })}
-                          stampStyle='date'
-                          tx={tx}
-                        />
-                      ))}
-                      {detail.hasMore ? (
-                        <View
-                          className='rank-detail__more'
-                          hoverClass='rank-detail__more--hover'
-                          onClick={detail.loadMore}
-                        >
-                          展开更多（还有 {detailTxs.length - detail.count} 笔）
-                        </View>
-                      ) : (
-                        <View className='rank-detail__end'>已显示全部 {detailTxs.length} 笔</View>
-                      )}
-                    </View>
-                  ) : null}
+                  <Text className='legend-percent'>{formatPercent(item.percent, 1)}</Text>
+                  <Text className='legend-amount num'>{formatMoney(item.amount, { digits: 2 })}</Text>
                 </View>
-              ))}
-            </View>
+
+                {/* 明细面板：类名刻意避开 .rank-row / .rank-row--open，
+                    否则排行行数断言与「展开态唯一」断言都会失准 */}
+                {activeKey === item.key && detailTxs.length ? (
+                  <View className='rank-detail'>
+                    {detailTxs.slice(0, detail.count).map((tx) => (
+                      <TxRow
+                        data={data}
+                        key={tx.id}
+                        onClick={() => navigate({ name: 'record', txId: tx.id })}
+                        stampStyle='date'
+                        tx={tx}
+                      />
+                    ))}
+                    {detail.hasMore ? (
+                      <View
+                        className='rank-detail__more'
+                        hoverClass='rank-detail__more--hover'
+                        onClick={detail.loadMore}
+                      >
+                        展开更多（还有 {detailTxs.length - detail.count} 笔）
+                      </View>
+                    ) : (
+                      <View className='rank-detail__end'>已显示全部 {detailTxs.length} 笔</View>
+                    )}
+                  </View>
+                ) : null}
+              </View>
+            ))}
           </View>
         </View>
-      ) : (
-        <View className='card stats-empty-card'>
-          <EmptyState
-            description={`${range.label}没有${flow === 'expense' ? '支出' : '收入'}记录`}
-            icon='chart'
-            title='暂无统计数据'
-          />
-        </View>
-      )}
+      ) : null}
 
       <View className='section'>
         <View className='section__head'>
@@ -398,27 +451,39 @@ export default function StatsPage() {
         </View>
         <View className='chart-card'>
           <View className='month-bars'>
-            {series.map((item) => (
-              <View className='month-bar' key={item.month}>
-                <View className='month-bar__col'>
-                  <View
-                    className='month-bar__fill'
-                    style={{
-                      background: 'var(--expense)',
-                      height: `${maxMonth ? (item.expense / maxMonth) * 100 : 0}%`,
-                    }}
-                  />
-                  <View
-                    className='month-bar__fill'
-                    style={{
-                      background: 'var(--income)',
-                      height: `${maxMonth ? (item.income / maxMonth) * 100 : 0}%`,
-                    }}
-                  />
+            {series.map((item) => {
+              const picked = pickedMonth === item.month;
+              // 有选中时其余月份整体压暗，一眼看出「现在看的是哪个月」
+              const dimmed = pickedMonth !== null && !picked;
+              return (
+                <View
+                  className={`month-bar ${picked ? 'month-bar--picked' : ''} ${
+                    dimmed ? 'month-bar--dimmed' : ''
+                  }`}
+                  hoverClass='month-bar--hover'
+                  key={item.month}
+                  onClick={() => pickMonth(item.month)}
+                >
+                  <View className='month-bar__col'>
+                    <View
+                      className='month-bar__fill'
+                      style={{
+                        background: 'var(--expense)',
+                        height: `${maxMonth ? (item.expense / maxMonth) * 100 : 0}%`,
+                      }}
+                    />
+                    <View
+                      className='month-bar__fill'
+                      style={{
+                        background: 'var(--income)',
+                        height: `${maxMonth ? (item.income / maxMonth) * 100 : 0}%`,
+                      }}
+                    />
+                  </View>
+                  <Text className='month-bar__label'>{item.label}</Text>
                 </View>
-                <Text className='month-bar__label'>{item.label}</Text>
-              </View>
-            ))}
+              );
+            })}
           </View>
           <View className='month-bars__foot'>
             合计支出 {currency}

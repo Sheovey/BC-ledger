@@ -228,10 +228,12 @@ async function tapText(page, selector, text) {
   const txRows = await ledger.$$('.tx-row');
   let txWithHover = 0;
   for (const el of txRows) if (await hoverClassOf(el)) txWithHover += 1;
+  // 0 行不判失败（与下方图表页两条一致）：verify-empty 会清库，
+  // 它跑完后紧接着跑本套件时流水页就是空的，这不是 hover 出了问题
   check(
     '流水页账单行都带 hover-class',
-    txRows.length > 0 && txWithHover === txRows.length,
-    `${txWithHover}/${txRows.length} 行`,
+    txWithHover === txRows.length,
+    `${txWithHover}/${txRows.length} 行${txRows.length === 0 ? '（0 行表示当前无数据，不判失败）' : ''}`,
   );
 
   // ---- B4. 统计页：排行行带 hover-class，展开的明细行也带 ----
