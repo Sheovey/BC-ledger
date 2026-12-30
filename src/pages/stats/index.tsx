@@ -313,7 +313,7 @@ export default function StatsPage() {
           hoverClass='donut-nav--hover'
           onClick={() => move(-1)}
         >
-          <Icon name='back' size={16} />
+          <Icon name='back' size={18} />
           <Text className='donut-nav__label'>{prevShort}</Text>
         </View>
 
@@ -373,7 +373,7 @@ export default function StatsPage() {
           hoverClass='donut-nav--hover'
           onClick={() => move(1)}
         >
-          <Icon name='forward' size={16} />
+          <Icon name='forward' size={18} />
           <Text className='donut-nav__label'>{nextShort}</Text>
         </View>
       </View>

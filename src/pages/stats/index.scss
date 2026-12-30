@@ -21,7 +21,7 @@
 /* 顶部两行：区间文字挪去圆环两侧的箭头标注后，这里只剩账本名，
    于是标题和副标题都能放大一档（老板 2026-12-30 要求） */
 .stats-head__title {
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 700;
   letter-spacing: -0.4px;
   color: var(--text);
@@ -29,7 +29,7 @@
 }
 
 .stats-head__sub {
-  font-size: 14.5px;
+  font-size: 16px;
   color: var(--text-3);
   /* 账本名 + 区间可能很长，必须截断，否则会把右侧按钮挤出去 */
   overflow: hidden;
@@ -110,7 +110,7 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 44px;
+  width: 48px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -133,12 +133,13 @@
   color: var(--accent-deep);
 }
 
-/* 标注：点它跳去的那一段（「11月」「2025年」） */
+/* 标注：点它跳去的那一段（「11月」「2025年」）。
+   老板 2026-12-31 反馈「有点显小」→ 11 → 13px，箭头图标同步 16 → 18。 */
 .donut-nav__label {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.2;
   color: var(--text-3);
-  /* 「2025年」这种 4 位年份 + 年 在 44px 里刚好放得下，别让它折行 */
+  /* 「2025年」这种 4 位年份 + 年 在 48px 里放得下，别让它折行 */
   white-space: nowrap;
 }
 
