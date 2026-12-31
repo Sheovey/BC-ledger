@@ -66,12 +66,13 @@
   flex: none;
 }
 
-/* 日/周/月/年 四个小 chip：Web 版用内联 style 写死高度与字号 */
+/* 日/周/月/年 四个小 chip：Web 版用内联 style 写死高度与字号。
+   老板 2026-12-31 反馈「日周月年再大点」→ 26/13 → 32/15 */
 .chip--sm {
-  height: 26px;
-  padding: 0 10px;
-  font-size: 13px;
-  margin: 0 1px;
+  height: 32px;
+  padding: 0 13px;
+  font-size: 15px;
+  margin: 0 2px;
 }
 
 /* ---------- 圆环舞台：两侧翻页箭头 ---------- */
@@ -110,7 +111,7 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 48px;
+  width: 54px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -134,12 +135,12 @@
 }
 
 /* 标注：点它跳去的那一段（「11月」「2025年」）。
-   老板 2026-12-31 反馈「有点显小」→ 11 → 13px，箭头图标同步 16 → 18。 */
+   老板 2026-12-31 两次要求放大：11 → 13 → 15px，箭头图标 16 → 18 → 22。 */
 .donut-nav__label {
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.2;
   color: var(--text-3);
-  /* 「2025年」这种 4 位年份 + 年 在 48px 里放得下，别让它折行 */
+  /* 「2025年」这种 4 位年份 + 年 在 54px 里放得下，别让它折行 */
   white-space: nowrap;
 }
 

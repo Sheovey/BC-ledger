@@ -88,14 +88,14 @@ export default function RecordPage() {
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   /**
-   * 键盘是否展开。
+   * 数字键盘是否展开。
    *
-   * 键盘是自绘的、铺在页面 flex 底部，不会像系统输入法那样自动弹收，
-   * 一直占着屏幕下半部分。给一个把手能收起来，方便核对上半部分的表单内容。
-   * 收起后功能不缺：类型切换在页面上方还有一排，保存按钮在导航栏，
-   * 底部另有一条「继续输入」随时能展开。
+   * 1.2.0 起**默认收起**：进入记账页只是「打开一张待填的表单」，不代表
+   * 「用户现在就要输金额」。点金额区或底部「输入金额 / 继续输入」才展开。
+   * 之前默认 true，每次进页面都弹，想先选分类/改日期的人得先去把键盘收掉。
+   * 收起时功能不缺：类型切换在页面上方还有一排，底部有「确定」可直接保存。
    */
-  const [keypadOpen, setKeypadOpen] = useState(true);
+  const [keypadOpen, setKeypadOpen] = useState(false);
 
   /**
    * 金额是否「正在被输入」。
@@ -111,8 +111,11 @@ export default function RecordPage() {
    * 1.1.7 及之前这里只灭光标、键盘不动。真机用下来不行：自绘键盘占着下半屏，
    * 点进备注后系统键盘再弹上来，两个键盘抢位置，备注框被挤在中间看不见。
    * 1.1.8 起改为一并收起键盘（见 focusTextField），已输入的金额不受影响。
+   *
+   * 1.2.0 起与键盘一起默认收起（false）：没点金额区之前不显示光标，
+   * 避免「一进来就像在等你打字」的错觉。点金额区 / 「输入金额」才回来。
    */
-  const [amountActive, setAmountActive] = useState(true);
+  const [amountActive, setAmountActive] = useState(false);
 
   /**
    * 离开金额输入：光标让位 + 数字键盘收起。
@@ -486,7 +489,11 @@ export default function RecordPage() {
             }}
           >
             <Icon name='edit' size={15} />
-            <Text className='keypad-reopen__label'>继续输入</Text>
+            {/* 默认收起键盘后，第一次进来看到的不该是「继续输入」——
+                还没输过，没有可「继续」的。没金额时叫「输入金额」。 */}
+            <Text className='keypad-reopen__label'>
+              {amount.text || amount.expression ? '继续输入' : '输入金额'}
+            </Text>
           </View>
           {/* 收起键盘时也要能直接保存。
               1.1.8 起点备注会自动收键盘，而「确定」原本长在 Keypad 内部，

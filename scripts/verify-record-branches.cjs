@@ -162,6 +162,11 @@ async function waitForPage(mp, keyword, timeout = 15000) {
   await mp.navigateTo('/pages/record/index');
   page = await waitForPage(mp, 'pages/record');
 
+  // 1.2.0：进入记账页默认不弹键盘，先点金额区展开（下面要用键盘左侧的类型列）
+  const amountBoxB = await page.$('.record__amount-box');
+  if (amountBoxB) await amountBoxB.tap();
+  await sleep(700);
+
   // 左侧类型列里点「余额」
   const types = await page.$$('.keypad__type');
   let tapped = false;

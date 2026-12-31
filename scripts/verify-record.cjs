@@ -179,9 +179,22 @@ async function tapText(page, selector, text) {
   page = await mp.currentPage();
   check('进入记账页', page.path.includes('pages/record/index'), page.path);
 
+  // 1.2.0 起默认不弹键盘：进入页面只是打开待填表单，点金额区才代表「要输金额」
+  check('默认不展开数字键盘', (await page.$$('.keypad')).length === 0);
+  check('默认不显示金额光标', (await page.$$('.record__amount-caret')).length === 0);
+  const reopenLabel0 = await page.$('.keypad-reopen__label');
+  const reopenText0 = reopenLabel0 ? (await reopenLabel0.text()).trim() : '';
+  check('未输入金额时底部入口写「输入金额」', reopenText0 === '输入金额', reopenText0 || '无按钮');
+
+  // 点金额区 → 键盘与光标都展开（后面所有输入从这里开始）
+  const amountBoxInit = await page.$('.record__amount-box');
+  check('记账页有金额输入区', Boolean(amountBoxInit));
+  if (amountBoxInit) await amountBoxInit.tap();
+  await sleep(700);
+
   const keys = await page.$$('.key');
   const fields = await page.$$('.record__field');
-  check('键盘与表单渲染', keys.length === 15 && fields.length >= 3, `键=${keys.length}，字段=${fields.length}`);
+  check('点金额区后键盘与表单渲染', keys.length === 15 && fields.length >= 3, `键=${keys.length}，字段=${fields.length}`);
 
   // 金额区要有「正在输入」的光标：小程序没有真实 input，用一条闪烁竖线表达。
   // 这不是装饰——没有它用户不知道自己输入的东西落在哪。
@@ -447,6 +460,10 @@ async function tapText(page, selector, text) {
   await mp.navigateTo('/pages/record/index');
   await sleep(1200);
   page = await mp.currentPage();
+  // 1.2.0：进来默认收起键盘，先点金额区把它展开
+  const amountBox2 = await page.$('.record__amount-box');
+  if (amountBox2) await amountBox2.tap();
+  await sleep(600);
   const tapSeq = async (seq) => {
     for (const ch of seq) {
       await tapText(page, '.key', ch);
